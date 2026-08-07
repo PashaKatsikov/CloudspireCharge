@@ -179,7 +179,6 @@ class _TrialCard extends StatelessWidget {
       borderColor: done ? const Color(0xFF9FE0C4) : null,
       onTap: () {
         final int delta = app.toggleTrial(template.id);
-        app.pushWidget();
         showLightningToast(context, delta);
       },
       child: Row(

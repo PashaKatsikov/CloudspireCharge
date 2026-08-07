@@ -6,6 +6,31 @@ import '../../core/art.dart';
 import '../../core/palette.dart';
 import '../../core/theme.dart';
 
+/// Caps phone-proportioned layouts at a sensible width and centers them.
+///
+/// The whole app was designed at phone proportions. On an iPad (or any
+/// window wider than a large phone) this keeps every card, grid and button
+/// at the same visual size and spacing instead of stretching them edge to
+/// edge, while the animated sky backdrop still bleeds to the full screen
+/// behind it.
+class BoundedContent extends StatelessWidget {
+  const BoundedContent({super.key, required this.child, this.maxWidth = 520});
+
+  final Widget child;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: child,
+      ),
+    );
+  }
+}
+
 /// Frosted marble panel used for nearly every surface in the app.
 class GlassCard extends StatelessWidget {
   const GlassCard({

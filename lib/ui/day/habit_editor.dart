@@ -20,7 +20,10 @@ Future<void> openHabitEditor(
       padding: EdgeInsets.only(
         bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
       ),
-      child: _HabitEditor(app: app, habit: habit),
+      child: BoundedContent(
+        maxWidth: 480,
+        child: _HabitEditor(app: app, habit: habit),
+      ),
     ),
   );
 }
@@ -43,7 +46,6 @@ class _HabitEditorState extends State<_HabitEditor> {
   late int _color = widget.habit?.colorIndex ?? 0;
   late final Set<int> _days =
       widget.habit?.weekdays.toSet() ?? <int>{1, 2, 3, 4, 5, 6, 7};
-  late int? _reminder = widget.habit?.reminderMinutes;
 
   @override
   void dispose() {
@@ -63,8 +65,6 @@ class _HabitEditorState extends State<_HabitEditor> {
         iconIndex: _icon,
         colorIndex: _color,
         weekdays: _days,
-        reminderMinutes: _reminder,
-        clearReminder: _reminder == null,
       );
     } else {
       widget.app.addHabit(
@@ -72,22 +72,9 @@ class _HabitEditorState extends State<_HabitEditor> {
         iconIndex: _icon,
         colorIndex: _color,
         weekdays: _days,
-        reminderMinutes: _reminder,
       );
     }
     Navigator.of(context).pop();
-  }
-
-  Future<void> _pickTime() async {
-    final TimeOfDay? picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(
-        hour: (_reminder ?? 9 * 60) ~/ 60,
-        minute: (_reminder ?? 9 * 60) % 60,
-      ),
-    );
-    if (picked == null || !mounted) return;
-    setState(() => _reminder = picked.hour * 60 + picked.minute);
   }
 
   @override
@@ -237,47 +224,6 @@ class _HabitEditorState extends State<_HabitEditor> {
                   );
                 }),
               ),
-              const SizedBox(height: 8),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                value: _reminder != null,
-                activeThumbColor: Palette.gold,
-                title: const Text(
-                  'Remind me',
-                  style: TextStyle(
-                    fontFamily: AppTheme.body,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Palette.ink,
-                  ),
-                ),
-                subtitle: Text(
-                  _reminder == null
-                      ? 'No reminder'
-                      : DayKey.clockLabel(_reminder!),
-                  style: const TextStyle(
-                    fontFamily: AppTheme.body,
-                    fontSize: 12,
-                    color: Palette.inkSoft,
-                  ),
-                ),
-                onChanged: (bool value) {
-                  if (value) {
-                    _pickTime();
-                  } else {
-                    setState(() => _reminder = null);
-                  }
-                },
-              ),
-              if (_reminder != null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: _pickTime,
-                    icon: const Icon(Icons.schedule_rounded, size: 16),
-                    label: const Text('Change time'),
-                  ),
-                ),
               const SizedBox(height: 10),
               Row(
                 children: <Widget>[

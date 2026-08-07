@@ -9,8 +9,6 @@ import '../data/oracle_catalog.dart';
 import '../data/pantheon_catalog.dart';
 import '../data/storage.dart';
 import '../data/trial_catalog.dart';
-import '../services/notification_service.dart';
-import '../services/widget_service.dart';
 
 class TrialView {
   const TrialView({required this.template, required this.entry});
@@ -336,7 +334,6 @@ class AppState extends ChangeNotifier {
     required int iconIndex,
     required int colorIndex,
     required Set<int> weekdays,
-    int? reminderMinutes,
   }) {
     _data.habits.add(
       Habit(
@@ -346,11 +343,9 @@ class AppState extends ChangeNotifier {
         colorIndex: colorIndex,
         weekdays: weekdays.isEmpty ? <int>{1, 2, 3, 4, 5, 6, 7} : weekdays,
         createdAt: _todayKey,
-        reminderMinutes: reminderMinutes,
       ),
     );
     _persist();
-    _syncNotifications();
     notifyListeners();
   }
 
@@ -360,8 +355,6 @@ class AppState extends ChangeNotifier {
     int? iconIndex,
     int? colorIndex,
     Set<int>? weekdays,
-    int? reminderMinutes,
-    bool clearReminder = false,
   }) {
     final Habit? habit = _data.habits.cast<Habit?>().firstWhere(
       (Habit? h) => h?.id == id,
@@ -372,13 +365,7 @@ class AppState extends ChangeNotifier {
     if (iconIndex != null) habit.iconIndex = iconIndex;
     if (colorIndex != null) habit.colorIndex = colorIndex;
     if (weekdays != null && weekdays.isNotEmpty) habit.weekdays = weekdays;
-    if (clearReminder) {
-      habit.reminderMinutes = null;
-    } else if (reminderMinutes != null) {
-      habit.reminderMinutes = reminderMinutes;
-    }
     _persist();
-    _syncNotifications();
     notifyListeners();
   }
 
@@ -388,7 +375,6 @@ class AppState extends ChangeNotifier {
       record.habits.remove(id);
     }
     _persist();
-    _syncNotifications();
     notifyListeners();
   }
 
@@ -436,7 +422,6 @@ class AppState extends ChangeNotifier {
     required String title,
     required String dayKey,
     int? minutesOfDay,
-    bool reminder = false,
   }) {
     _data.tasks.add(
       PlanTask(
@@ -444,11 +429,9 @@ class AppState extends ChangeNotifier {
         title: title,
         date: dayKey,
         minutesOfDay: minutesOfDay,
-        reminder: reminder && minutesOfDay != null,
       ),
     );
     _persist();
-    _syncNotifications();
     notifyListeners();
   }
 
@@ -457,7 +440,6 @@ class AppState extends ChangeNotifier {
     String? title,
     int? minutesOfDay,
     bool clearTime = false,
-    bool? reminder,
   }) {
     final PlanTask? task = _data.tasks.cast<PlanTask?>().firstWhere(
       (PlanTask? t) => t?.id == id,
@@ -467,20 +449,16 @@ class AppState extends ChangeNotifier {
     if (title != null) task.title = title;
     if (clearTime) {
       task.minutesOfDay = null;
-      task.reminder = false;
     } else if (minutesOfDay != null) {
       task.minutesOfDay = minutesOfDay;
     }
-    if (reminder != null) task.reminder = reminder && task.minutesOfDay != null;
     _persist();
-    _syncNotifications();
     notifyListeners();
   }
 
   void removeTask(String id) {
     _data.tasks.removeWhere((PlanTask t) => t.id == id);
     _persist();
-    _syncNotifications();
     notifyListeners();
   }
 
@@ -535,23 +513,6 @@ class AppState extends ChangeNotifier {
     _ensureToday();
     _persist();
     notifyListeners();
-    await _syncNotifications();
-  }
-
-  Future<bool> enableNotifications() async {
-    final bool granted = await NotificationService.instance.requestPermission();
-    settings.notificationsEnabled = granted;
-    _persist();
-    notifyListeners();
-    await _syncNotifications();
-    return granted;
-  }
-
-  Future<void> disableNotifications() async {
-    settings.notificationsEnabled = false;
-    _persist();
-    notifyListeners();
-    await NotificationService.instance.cancelAll();
   }
 
   void completeOnboarding() {
@@ -566,8 +527,6 @@ class AppState extends ChangeNotifier {
     _ensureToday();
     await _storage.save(_data);
     notifyListeners();
-    await _syncNotifications();
-    await pushWidget();
   }
 
   // ------------------------------------------------------------------- stats
@@ -623,28 +582,6 @@ class AppState extends ChangeNotifier {
   // ------------------------------------------------------------------ system
 
   void _persist() => _storage.scheduleSave(_data);
-
-  Future<void> _syncNotifications() => NotificationService.instance.sync(
-    settings: settings,
-    habits: _data.habits,
-    tasks: _data.tasks,
-  );
-
-  Future<void> pushWidget() async {
-    final DayRecord record = todayRecord;
-    await WidgetService.push(
-      lightning: _data.lightning,
-      trialsDone: record.doneTrials,
-      trialsTotal: record.trials.length,
-      streak: currentStreak,
-      restorationPercent: restorationPercent,
-      headline: record.allTrialsDone
-          ? 'All trials cleared. Olympus shines.'
-          : nextStructure == null
-          ? 'Olympus fully restored.'
-          : 'Next build: ${nextStructure!.name}',
-    );
-  }
 
   Future<void> flush() => _storage.save(_data);
 }

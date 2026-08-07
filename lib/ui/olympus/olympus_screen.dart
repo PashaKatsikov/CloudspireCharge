@@ -573,124 +573,127 @@ class _StructureTile extends StatelessWidget {
       builder: (BuildContext context) => Dialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 32),
         clipBehavior: Clip.antiAlias,
-        child: Stack(
-          children: <Widget>[
-            Positioned.fill(
-              child: Opacity(
-                opacity: 0.35,
-                child: Image.asset(
-                  Art.throneHall,
-                  fit: BoxFit.cover,
-                  alignment: Alignment.topCenter,
-                  filterQuality: FilterQuality.medium,
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: <Color>[
-                      Colors.white.withValues(alpha: 0.45),
-                      Colors.white.withValues(alpha: 0.94),
-                    ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child: Opacity(
+                  opacity: 0.35,
+                  child: Image.asset(
+                    Art.throneHall,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.topCenter,
+                    filterQuality: FilterQuality.medium,
                   ),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  SizedBox(
-                    width: 120,
-                    height: 108,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: <Widget>[
-                        Opacity(
-                          opacity: 0.85,
-                          child: Image.asset(
-                            Art.rays,
-                            height: 150,
-                            fit: BoxFit.contain,
-                            filterQuality: FilterQuality.medium,
-                          ),
-                        ),
-                        Container(
-                          width: 78,
-                          height: 78,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              colors: <Color>[
-                                deity.color.withValues(alpha: 0.9),
-                                deity.color.withValues(alpha: 0.5),
-                              ],
-                            ),
-                            boxShadow: <BoxShadow>[
-                              BoxShadow(
-                                color: deity.color.withValues(alpha: 0.5),
-                                blurRadius: 30,
-                                spreadRadius: 2,
-                              ),
-                            ],
-                          ),
-                          child: Icon(
-                            deity.icon,
-                            size: 38,
-                            color: Colors.white,
-                          ),
-                        ),
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: <Color>[
+                        Colors.white.withValues(alpha: 0.45),
+                        Colors.white.withValues(alpha: 0.94),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  Text(
-                    '${structure.name} raised',
-                    style: const TextStyle(
-                      fontFamily: AppTheme.body,
-                      fontSize: 12.5,
-                      letterSpacing: 1.2,
-                      fontWeight: FontWeight.w700,
-                      color: Palette.inkSoft,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${deity.name} awakens',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontFamily: AppTheme.display,
-                      fontSize: 23,
-                      fontWeight: FontWeight.w900,
-                      color: Palette.deep,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    deity.blessingText,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontFamily: AppTheme.body,
-                      fontSize: 13.5,
-                      height: 1.45,
-                      color: Palette.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  OlympusButton(
-                    label: 'Glory to Olympus',
-                    expanded: true,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    SizedBox(
+                      width: 120,
+                      height: 108,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: <Widget>[
+                          Opacity(
+                            opacity: 0.85,
+                            child: Image.asset(
+                              Art.rays,
+                              height: 150,
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.medium,
+                            ),
+                          ),
+                          Container(
+                            width: 78,
+                            height: 78,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                colors: <Color>[
+                                  deity.color.withValues(alpha: 0.9),
+                                  deity.color.withValues(alpha: 0.5),
+                                ],
+                              ),
+                              boxShadow: <BoxShadow>[
+                                BoxShadow(
+                                  color: deity.color.withValues(alpha: 0.5),
+                                  blurRadius: 30,
+                                  spreadRadius: 2,
+                                ),
+                              ],
+                            ),
+                            child: Icon(
+                              deity.icon,
+                              size: 38,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      '${structure.name} raised',
+                      style: const TextStyle(
+                        fontFamily: AppTheme.body,
+                        fontSize: 12.5,
+                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w700,
+                        color: Palette.inkSoft,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${deity.name} awakens',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontFamily: AppTheme.display,
+                        fontSize: 23,
+                        fontWeight: FontWeight.w900,
+                        color: Palette.deep,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      deity.blessingText,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontFamily: AppTheme.body,
+                        fontSize: 13.5,
+                        height: 1.45,
+                        color: Palette.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    OlympusButton(
+                      label: 'Glory to Olympus',
+                      expanded: true,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -784,68 +787,71 @@ class _PantheonGrid extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        child: GlassCard(
-          padding: const EdgeInsets.fromLTRB(22, 24, 22, 26),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: unlocked
-                      ? deity.color.withValues(alpha: 0.85)
-                      : Palette.marbleShade,
+        child: BoundedContent(
+          maxWidth: 420,
+          child: GlassCard(
+            padding: const EdgeInsets.fromLTRB(22, 24, 22, 26),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: unlocked
+                        ? deity.color.withValues(alpha: 0.85)
+                        : Palette.marbleShade,
+                  ),
+                  child: Icon(
+                    unlocked ? deity.icon : Icons.lock_rounded,
+                    color: unlocked ? Colors.white : Palette.inkSoft,
+                    size: 30,
+                  ),
                 ),
-                child: Icon(
-                  unlocked ? deity.icon : Icons.lock_rounded,
-                  color: unlocked ? Colors.white : Palette.inkSoft,
-                  size: 30,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                unlocked ? deity.name : 'Sleeping god',
-                style: const TextStyle(
-                  fontFamily: AppTheme.display,
-                  fontSize: 21,
-                  fontWeight: FontWeight.w900,
-                  color: Palette.deep,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                unlocked ? deity.domain : 'Raise more of Olympus to awaken',
-                style: const TextStyle(
-                  fontFamily: AppTheme.body,
-                  fontSize: 12.5,
-                  color: Palette.inkSoft,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  color: Palette.goldLight.withValues(alpha: 0.28),
-                ),
-                child: Text(
-                  unlocked ? deity.blessingText : 'Blessing unknown',
-                  textAlign: TextAlign.center,
+                const SizedBox(height: 14),
+                Text(
+                  unlocked ? deity.name : 'Sleeping god',
                   style: const TextStyle(
-                    fontFamily: AppTheme.body,
-                    fontSize: 13,
-                    height: 1.4,
-                    fontWeight: FontWeight.w600,
+                    fontFamily: AppTheme.display,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w900,
                     color: Palette.deep,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  unlocked ? deity.domain : 'Raise more of Olympus to awaken',
+                  style: const TextStyle(
+                    fontFamily: AppTheme.body,
+                    fontSize: 12.5,
+                    color: Palette.inkSoft,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    color: Palette.goldLight.withValues(alpha: 0.28),
+                  ),
+                  child: Text(
+                    unlocked ? deity.blessingText : 'Blessing unknown',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontFamily: AppTheme.body,
+                      fontSize: 13,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                      color: Palette.deep,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

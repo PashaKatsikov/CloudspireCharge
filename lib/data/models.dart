@@ -134,7 +134,6 @@ class Habit {
     required this.colorIndex,
     required this.weekdays,
     required this.createdAt,
-    this.reminderMinutes,
   });
 
   final String id;
@@ -145,7 +144,6 @@ class Habit {
   /// ISO weekdays (1 = Monday) the habit is scheduled for.
   Set<int> weekdays;
   String createdAt;
-  int? reminderMinutes;
 
   bool isScheduledOn(DateTime day) => weekdays.contains(day.weekday);
 
@@ -156,7 +154,6 @@ class Habit {
     'color': colorIndex,
     'weekdays': weekdays.toList(),
     'createdAt': createdAt,
-    'reminder': reminderMinutes,
   };
 
   static Habit fromJson(Map<String, dynamic> json) => Habit(
@@ -168,7 +165,6 @@ class Habit {
         .map((dynamic e) => e as int)
         .toSet(),
     createdAt: json['createdAt'] as String? ?? '',
-    reminderMinutes: json['reminder'] as int?,
   );
 }
 
@@ -179,7 +175,6 @@ class PlanTask {
     required this.date,
     this.minutesOfDay,
     this.done = false,
-    this.reminder = false,
   });
 
   final String id;
@@ -187,7 +182,6 @@ class PlanTask {
   String date;
   int? minutesOfDay;
   bool done;
-  bool reminder;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'id': id,
@@ -195,7 +189,6 @@ class PlanTask {
     'date': date,
     'minutes': minutesOfDay,
     'done': done,
-    'reminder': reminder,
   };
 
   static PlanTask fromJson(Map<String, dynamic> json) => PlanTask(
@@ -204,7 +197,6 @@ class PlanTask {
     date: json['date'] as String,
     minutesOfDay: json['minutes'] as int?,
     done: json['done'] as bool? ?? false,
-    reminder: json['reminder'] as bool? ?? false,
   );
 }
 
@@ -293,40 +285,17 @@ class OracleReading {
 }
 
 class AppSettings {
-  AppSettings({
-    this.notificationsEnabled = false,
-    this.morningReminder = true,
-    this.morningMinutes = 9 * 60,
-    this.eveningReminder = true,
-    this.eveningMinutes = 21 * 60,
-    this.reducedMotion = false,
-    this.trialsPerDay = 5,
-  });
+  AppSettings({this.reducedMotion = false, this.trialsPerDay = 5});
 
-  bool notificationsEnabled;
-  bool morningReminder;
-  int morningMinutes;
-  bool eveningReminder;
-  int eveningMinutes;
   bool reducedMotion;
   int trialsPerDay;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-    'notifications': notificationsEnabled,
-    'morning': morningReminder,
-    'morningMinutes': morningMinutes,
-    'evening': eveningReminder,
-    'eveningMinutes': eveningMinutes,
     'reducedMotion': reducedMotion,
     'trialsPerDay': trialsPerDay,
   };
 
   static AppSettings fromJson(Map<String, dynamic> json) => AppSettings(
-    notificationsEnabled: json['notifications'] as bool? ?? false,
-    morningReminder: json['morning'] as bool? ?? true,
-    morningMinutes: json['morningMinutes'] as int? ?? 9 * 60,
-    eveningReminder: json['evening'] as bool? ?? true,
-    eveningMinutes: json['eveningMinutes'] as int? ?? 21 * 60,
     reducedMotion: json['reducedMotion'] as bool? ?? false,
     trialsPerDay: (json['trialsPerDay'] as int? ?? 5).clamp(3, 7),
   );

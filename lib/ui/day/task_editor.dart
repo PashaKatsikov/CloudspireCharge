@@ -21,7 +21,10 @@ Future<void> openTaskEditor(
       padding: EdgeInsets.only(
         bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
       ),
-      child: _TaskEditor(app: app, dayKey: dayKey, task: task),
+      child: BoundedContent(
+        maxWidth: 480,
+        child: _TaskEditor(app: app, dayKey: dayKey, task: task),
+      ),
     ),
   );
 }
@@ -42,7 +45,6 @@ class _TaskEditorState extends State<_TaskEditor> {
     text: widget.task?.title ?? '',
   );
   late int? _minutes = widget.task?.minutesOfDay;
-  late bool _reminder = widget.task?.reminder ?? false;
 
   bool get _editing => widget.task != null;
 
@@ -73,14 +75,12 @@ class _TaskEditorState extends State<_TaskEditor> {
         title: title,
         minutesOfDay: _minutes,
         clearTime: _minutes == null,
-        reminder: _reminder,
       );
     } else {
       widget.app.addTask(
         title: title,
         dayKey: widget.dayKey,
         minutesOfDay: _minutes,
-        reminder: _reminder,
       );
     }
     Navigator.of(context).pop();
@@ -156,14 +156,11 @@ class _TaskEditorState extends State<_TaskEditor> {
                 if (value) {
                   _pickTime();
                 } else {
-                  setState(() {
-                    _minutes = null;
-                    _reminder = false;
-                  });
+                  setState(() => _minutes = null);
                 }
               },
             ),
-            if (_minutes != null) ...<Widget>[
+            if (_minutes != null)
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
@@ -172,30 +169,6 @@ class _TaskEditorState extends State<_TaskEditor> {
                   label: const Text('Change time'),
                 ),
               ),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                value: _reminder,
-                activeThumbColor: Palette.gold,
-                title: const Text(
-                  'Remind me',
-                  style: TextStyle(
-                    fontFamily: AppTheme.body,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Palette.ink,
-                  ),
-                ),
-                subtitle: const Text(
-                  'A local notification, no internet needed.',
-                  style: TextStyle(
-                    fontFamily: AppTheme.body,
-                    fontSize: 12,
-                    color: Palette.inkSoft,
-                  ),
-                ),
-                onChanged: (bool value) => setState(() => _reminder = value),
-              ),
-            ],
             const SizedBox(height: 10),
             Row(
               children: <Widget>[

@@ -221,7 +221,6 @@ class _HabitTile extends StatelessWidget {
             ? null
             : () {
                 final int delta = app.toggleHabit(habit.id);
-                app.pushWidget();
                 showLightningToast(context, delta);
               },
         child: Row(
@@ -285,23 +284,6 @@ class _HabitTile extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (habit.reminderMinutes != null) ...<Widget>[
-                        const SizedBox(width: 8),
-                        const Icon(
-                          Icons.notifications_active_rounded,
-                          size: 12,
-                          color: Palette.inkSoft,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          DayKey.clockLabel(habit.reminderMinutes!),
-                          style: const TextStyle(
-                            fontFamily: AppTheme.body,
-                            fontSize: 11.5,
-                            color: Palette.inkSoft,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ],
@@ -593,14 +575,6 @@ class _TaskTile extends StatelessWidget {
                             color: Palette.inkSoft,
                           ),
                         ),
-                        if (task.reminder) ...<Widget>[
-                          const SizedBox(width: 8),
-                          const Icon(
-                            Icons.notifications_active_rounded,
-                            size: 12,
-                            color: Palette.storm,
-                          ),
-                        ],
                       ],
                     ),
                   ],

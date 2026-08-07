@@ -11,6 +11,7 @@ import '../olympus/olympus_screen.dart';
 import '../oracle/oracle_screen.dart';
 import '../stats/stats_screen.dart';
 import '../trials/trials_screen.dart';
+import '../widgets/common.dart';
 import '../widgets/sky_backdrop.dart';
 
 class RootShell extends StatefulWidget {
@@ -27,9 +28,6 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AppState>().pushWidget();
-    });
   }
 
   @override
@@ -45,9 +43,7 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
       return;
     }
     // Coming back after midnight must hand out a fresh set of trials.
-    final AppState app = context.read<AppState>();
-    app.refreshDay();
-    app.pushWidget();
+    context.read<AppState>().refreshDay();
   }
 
   @override
@@ -57,28 +53,39 @@ class _RootShellState extends State<RootShell> with WidgetsBindingObserver {
     );
 
     return Scaffold(
-      extendBody: true,
       backgroundColor: Palette.skyHaze,
       body: Stack(
         children: <Widget>[
           Positioned.fill(child: SkyBackdrop(animate: !reducedMotion)),
           Positioned.fill(
-            child: IndexedStack(
-              index: _index,
-              children: const <Widget>[
-                OlympusScreen(),
-                TrialsScreen(),
-                DayScreen(),
-                OracleScreen(),
-                StatsScreen(),
-              ],
+            child: BoundedContent(
+              child: IndexedStack(
+                index: _index,
+                children: const <Widget>[
+                  OlympusScreen(),
+                  TrialsScreen(),
+                  DayScreen(),
+                  OracleScreen(),
+                  StatsScreen(),
+                ],
+              ),
+            ),
+          ),
+          // Positioned explicitly (rather than via Scaffold.bottomNavigationBar)
+          // so its placement never depends on the Scaffold's own bottom-slot
+          // layout pass, which has shown inconsistent results on some devices.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: BoundedContent(
+              child: _OlympusNavBar(
+                index: _index,
+                onChanged: (int next) => setState(() => _index = next),
+              ),
             ),
           ),
         ],
-      ),
-      bottomNavigationBar: _OlympusNavBar(
-        index: _index,
-        onChanged: (int next) => setState(() => _index = next),
       ),
     );
   }

@@ -1,12 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/art.dart';
 import '../../data/storage.dart';
-import '../../services/notification_service.dart';
 import '../../state/app_state.dart';
 
 @immutable
@@ -50,14 +47,10 @@ class BootController extends ChangeNotifier {
     _BootStep('Painting Olympus', 3, (BootController c) async {
       await c._precache();
     }),
-    _BootStep('Waking the heralds', 2, (BootController c) async {
-      await NotificationService.instance.init();
-    }),
     _BootStep('Reading your ledger', 2, (BootController c) async {
       final AppState state = AppState(c.storage!);
       c.appState = state;
       await state.flush();
-      unawaited(state.pushWidget());
     }),
     _BootStep('Charging the bolts', 1, (BootController c) async {
       // The splash stays orientation-free; the game locks to portrait only when

@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Cloudspire Charge</string>
-    <string name="widget_description">Today\'s trials, lightning and streak from Olympus.</string>
 </resources>
