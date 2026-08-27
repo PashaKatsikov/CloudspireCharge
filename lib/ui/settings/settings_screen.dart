@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/art.dart';
 import '../../core/build_stamp.dart';
+import '../../core/day_key.dart';
 import '../../core/links.dart';
 import '../../core/palette.dart';
 import '../../core/theme.dart';
@@ -172,6 +173,40 @@ class SettingsScreen extends StatelessWidget {
                           },
                           dense: true,
                         ),
+                        const Divider(height: 20),
+                        _SwitchRow(
+                          title: 'Dawn summons',
+                          subtitle: settings.dawnReminder
+                              ? 'Each day at ${DayKey.clockLabel(settings.dawnMinutes)}'
+                              : 'A daily reminder to charge Olympus',
+                          value: settings.dawnReminder,
+                          onChanged: (bool value) async {
+                            if (value) {
+                              final bool ok = await app.enableDawnReminder();
+                              if (!ok && context.mounted) {
+                                showLightningToast(
+                                  context,
+                                  0,
+                                  note:
+                                      'Allow notifications to hear the dawn summons.',
+                                );
+                              }
+                            } else {
+                              await app.disableDawnReminder();
+                            }
+                          },
+                          dense: true,
+                        ),
+                        if (settings.dawnReminder) ...<Widget>[
+                          const SizedBox(height: 8),
+                          OlympusButton(
+                            label:
+                                'Change time · ${DayKey.clockLabel(settings.dawnMinutes)}',
+                            icon: Icons.schedule_rounded,
+                            tone: OlympusButtonTone.quiet,
+                            onPressed: () => _pickDawnTime(context, app),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -312,6 +347,19 @@ class SettingsScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  static Future<void> _pickDawnTime(BuildContext context, AppState app) async {
+    final TimeOfDay initial = TimeOfDay(
+      hour: app.settings.dawnMinutes ~/ 60,
+      minute: app.settings.dawnMinutes % 60,
+    );
+    final TimeOfDay? picked = await showTimePicker(
+      context: context,
+      initialTime: initial,
+    );
+    if (picked == null) return;
+    await app.setDawnMinutes(picked.hour * 60 + picked.minute);
   }
 
   static Future<void> _editPortrait(BuildContext context, AppState app) async {

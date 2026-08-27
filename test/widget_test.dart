@@ -49,4 +49,18 @@ void main() {
     expect(DayKey.weekStart(DateTime(2026, 8, 27)), DateTime(2026, 8, 24));
     expect(DayKey.weekKey(DateTime(2026, 8, 27)), '2026-08-24');
   });
+
+  test('echo trial round-trips in a day record', () {
+    final DayRecord record = DayRecord(
+      date: '2026-08-27',
+      echoTemplateId: 'body_steps_5000',
+      echoDone: true,
+      echoReward: 7,
+    );
+    final DayRecord restored = DayRecord.fromJson(record.toJson());
+    expect(restored.echoTemplateId, 'body_steps_5000');
+    expect(restored.echoDone, isTrue);
+    expect(restored.echoReward, 7);
+    expect(restored.allTrialsDone, isFalse);
+  });
 }

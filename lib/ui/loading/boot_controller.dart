@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/art.dart';
 import '../../core/charge_beacon.dart';
+import '../../core/dawn_herald.dart';
 import '../../data/portrait_store.dart';
 import '../../data/storage.dart';
 import '../../state/app_state.dart';
@@ -67,6 +68,10 @@ class BootController extends ChangeNotifier {
       // the shell takes over, so a landscape device still gets a full splash.
       await SchedulerBinding.instance.endOfFrame;
       unawaited(ChargeBeacon.instance.awaken());
+      final AppState? state = c.appState;
+      if (state != null) {
+        unawaited(DawnHerald.instance.bind(state.settings));
+      }
     }),
   ];
 

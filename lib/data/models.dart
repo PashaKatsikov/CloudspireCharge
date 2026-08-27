@@ -87,6 +87,9 @@ class DayRecord {
     this.earned = 0,
     this.rerolls = 0,
     this.oracleRevealed = false,
+    this.echoTemplateId,
+    this.echoDone = false,
+    this.echoReward = 0,
   }) : trials = trials ?? <DailyTrial>[],
        habits = habits ?? <String>{};
 
@@ -96,6 +99,11 @@ class DayRecord {
   int earned;
   int rerolls;
   bool oracleRevealed;
+
+  /// Yesterday's leftover trial. `null` = not decided, `''` = none today.
+  String? echoTemplateId;
+  bool echoDone;
+  int echoReward;
 
   int get doneTrials => trials.where((DailyTrial t) => t.done).length;
 
@@ -110,6 +118,9 @@ class DayRecord {
     'earned': earned,
     'rerolls': rerolls,
     'oracle': oracleRevealed,
+    'echoId': echoTemplateId,
+    'echoDone': echoDone,
+    'echoReward': echoReward,
   };
 
   static DayRecord fromJson(Map<String, dynamic> json) => DayRecord(
@@ -123,6 +134,11 @@ class DayRecord {
     earned: json['earned'] as int? ?? 0,
     rerolls: json['rerolls'] as int? ?? 0,
     oracleRevealed: json['oracle'] as bool? ?? false,
+    echoTemplateId: json.containsKey('echoId')
+        ? json['echoId'] as String? ?? ''
+        : null,
+    echoDone: json['echoDone'] as bool? ?? false,
+    echoReward: json['echoReward'] as int? ?? 0,
   );
 }
 
@@ -290,19 +306,30 @@ class OracleReading {
 }
 
 class AppSettings {
-  AppSettings({this.reducedMotion = false, this.trialsPerDay = 5});
+  AppSettings({
+    this.reducedMotion = false,
+    this.trialsPerDay = 5,
+    this.dawnReminder = false,
+    this.dawnMinutes = 8 * 60,
+  });
 
   bool reducedMotion;
   int trialsPerDay;
+  bool dawnReminder;
+  int dawnMinutes;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'reducedMotion': reducedMotion,
     'trialsPerDay': trialsPerDay,
+    'dawnReminder': dawnReminder,
+    'dawnMinutes': dawnMinutes,
   };
 
   static AppSettings fromJson(Map<String, dynamic> json) => AppSettings(
     reducedMotion: json['reducedMotion'] as bool? ?? false,
     trialsPerDay: (json['trialsPerDay'] as int? ?? 5).clamp(3, 7),
+    dawnReminder: json['dawnReminder'] as bool? ?? false,
+    dawnMinutes: (json['dawnMinutes'] as int? ?? 8 * 60).clamp(0, 24 * 60 - 1),
   );
 }
 

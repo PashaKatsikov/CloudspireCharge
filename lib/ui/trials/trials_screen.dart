@@ -60,6 +60,10 @@ class TrialsScreen extends StatelessWidget {
             const SizedBox(height: 12),
             _FavorBanner(reading: app.oracle),
           ],
+          if (app.echoTrial != null) ...<Widget>[
+            const SizedBox(height: 12),
+            _EchoCard(app: app, trial: app.echoTrial!),
+          ],
           const SizedBox(height: 16),
           ...trials.map(
             (TrialView trial) => _TrialCard(
@@ -195,6 +199,118 @@ class _FavorBanner extends StatelessWidget {
                 color: Palette.deep,
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EchoCard extends StatelessWidget {
+  const _EchoCard({required this.app, required this.trial});
+
+  final AppState app;
+  final TrialView trial;
+
+  @override
+  Widget build(BuildContext context) {
+    final TrialTemplate template = trial.template;
+    final bool done = trial.done;
+    final Color accent = const Color(0xFF5C6BC0);
+
+    return GlassCard(
+      padding: const EdgeInsets.all(16),
+      tint: done ? const Color(0xFFF2FBF6) : const Color(0xFFE8ECF8),
+      borderColor: done
+          ? const Color(0xFF9FE0C4)
+          : accent.withValues(alpha: 0.4),
+      onTap: () {
+        final int delta = app.toggleEcho();
+        showLightningToast(context, delta);
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            "YESTERDAY'S SHADOW",
+            style: TextStyle(
+              fontFamily: AppTheme.body,
+              fontSize: 10,
+              letterSpacing: 1.5,
+              fontWeight: FontWeight.w800,
+              color: accent,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: done ? Palette.success : Colors.transparent,
+                  border: Border.all(
+                    color: done
+                        ? Palette.success
+                        : accent.withValues(alpha: 0.55),
+                    width: 2,
+                  ),
+                ),
+                child: done
+                    ? const Icon(
+                        Icons.check_rounded,
+                        size: 18,
+                        color: Colors.white,
+                      )
+                    : Icon(Icons.nights_stay_rounded, size: 16, color: accent),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      template.title,
+                      style: TextStyle(
+                        fontFamily: AppTheme.display,
+                        fontSize: 15.5,
+                        height: 1.25,
+                        fontWeight: FontWeight.w700,
+                        color: done ? Palette.inkSoft : Palette.deep,
+                        decoration: done ? TextDecoration.lineThrough : null,
+                        decorationColor: Palette.inkSoft,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    const Text(
+                      'Half lightning. Does not count toward a perfect day.',
+                      style: TextStyle(
+                        fontFamily: AppTheme.body,
+                        fontSize: 12.5,
+                        height: 1.4,
+                        color: Palette.inkSoft,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: <Widget>[
+                        _CategoryChip(category: template.category),
+                        const Spacer(),
+                        LightningPill(
+                          amount: done
+                              ? trial.entry.reward
+                              : app.echoRewardFor(template),
+                          compact: true,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),

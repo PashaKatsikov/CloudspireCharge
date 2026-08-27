@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/dawn_herald.dart';
 import '../core/day_key.dart';
 import '../data/game_data.dart';
 import '../data/models.dart';
@@ -99,6 +100,21 @@ class AppState extends ChangeNotifier {
 
   bool get oracleRevealed => todayRecord.oracleRevealed;
 
+  TrialView? get echoTrial {
+    final String? id = todayRecord.echoTemplateId;
+    if (id == null || id.isEmpty) return null;
+    final TrialTemplate? template = TrialCatalog.byId(id);
+    if (template == null) return null;
+    return TrialView(
+      template: template,
+      entry: DailyTrial(
+        templateId: id,
+        done: todayRecord.echoDone,
+        reward: todayRecord.echoReward,
+      ),
+    );
+  }
+
   TrialCategory get favoredCategory => oracle.favoredCategory;
 
   String? get portraitPath => _portraits?.pathOrNull;
@@ -177,7 +193,25 @@ class AppState extends ChangeNotifier {
         extra.take(settings.trialsPerDay - record.trials.length),
       );
     }
+    _seedEcho(record);
     _prune();
+  }
+
+  void _seedEcho(DayRecord record) {
+    if (record.echoTemplateId != null) return;
+    final DateTime day = DayKey.parse(record.date);
+    final String yesterday = DayKey.of(day.subtract(const Duration(days: 1)));
+    final DayRecord? prior = _data.days[yesterday];
+    DailyTrial? leftover;
+    if (prior != null) {
+      for (final DailyTrial trial in prior.trials) {
+        if (!trial.done) {
+          leftover = trial;
+          break;
+        }
+      }
+    }
+    record.echoTemplateId = leftover?.templateId ?? '';
   }
 
   /// Deterministic per-day draw so reinstalling mid-day cannot reroll for free.
@@ -318,6 +352,33 @@ class AppState extends ChangeNotifier {
     _persist();
     notifyListeners();
     return true;
+  }
+
+  int echoRewardFor(TrialTemplate template) =>
+      max(1, (rewardFor(template) + 1) ~/ 2);
+
+  /// Half lightning, optional, and it never counts toward a perfect day or streak.
+  int toggleEcho() {
+    final DayRecord record = todayRecord;
+    final String? id = record.echoTemplateId;
+    if (id == null || id.isEmpty) return 0;
+    final TrialTemplate? template = TrialCatalog.byId(id);
+    if (template == null) return 0;
+
+    int delta;
+    if (record.echoDone) {
+      delta = -record.echoReward;
+      record.echoDone = false;
+      record.echoReward = 0;
+    } else {
+      delta = echoRewardFor(template);
+      record.echoDone = true;
+      record.echoReward = delta;
+    }
+    _applyLightning(delta, record);
+    _persist();
+    notifyListeners();
+    return delta;
   }
 
   /// Keeps the streak in step with whether today has any activity left on it.
@@ -567,6 +628,36 @@ class AppState extends ChangeNotifier {
     _ensureToday();
     _persist();
     notifyListeners();
+    await DawnHerald.instance.sync(next);
+  }
+
+  Future<bool> enableDawnReminder() async {
+    final bool granted = await DawnHerald.instance.requestPermission();
+    if (!granted) {
+      _data.settings.dawnReminder = false;
+      _persist();
+      notifyListeners();
+      return false;
+    }
+    _data.settings.dawnReminder = true;
+    await DawnHerald.instance.sync(_data.settings);
+    _persist();
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> disableDawnReminder() async {
+    _data.settings.dawnReminder = false;
+    await DawnHerald.instance.sync(_data.settings);
+    _persist();
+    notifyListeners();
+  }
+
+  Future<void> setDawnMinutes(int minutes) async {
+    _data.settings.dawnMinutes = minutes.clamp(0, 24 * 60 - 1);
+    await DawnHerald.instance.sync(_data.settings);
+    _persist();
+    notifyListeners();
   }
 
   void completeOnboarding() {
@@ -581,6 +672,7 @@ class AppState extends ChangeNotifier {
     _data = GameData();
     _ensureToday();
     await _storage.save(_data);
+    await DawnHerald.instance.sync(_data.settings);
     notifyListeners();
   }
 
