@@ -19,20 +19,32 @@ class PortraitAvatar extends StatelessWidget {
   final VoidCallback? onTap;
   final bool showEditBadge;
 
+  /// Zoom past the circle so photo margins and the ring never leave a gap.
+  static const double _fillScale = 1.28;
+
   @override
   Widget build(BuildContext context) {
+    final double ring = size > 48 ? 2.4 : 2;
     final Widget face = path == null
         ? Icon(Icons.person_rounded, size: size * 0.46, color: Palette.storm)
-        : Image.file(
-            File(path!),
-            width: size,
-            height: size,
-            fit: BoxFit.cover,
-            filterQuality: FilterQuality.medium,
-            errorBuilder: (_, _, _) => Icon(
-              Icons.person_rounded,
-              size: size * 0.46,
-              color: Palette.storm,
+        : ClipOval(
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Transform.scale(
+                scale: _fillScale,
+                child: Image.file(
+                  File(path!),
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, _, _) => Icon(
+                    Icons.person_rounded,
+                    size: size * 0.46,
+                    color: Palette.storm,
+                  ),
+                ),
+              ),
             ),
           );
 
@@ -46,7 +58,6 @@ class PortraitAvatar extends StatelessWidget {
                 colors: <Color>[Color(0xFFFFE9AE), Palette.goldLight],
               )
             : null,
-        border: Border.all(color: Colors.white, width: size > 48 ? 2.4 : 2),
         boxShadow: <BoxShadow>[
           BoxShadow(
             color: Palette.storm.withValues(alpha: 0.22),
@@ -56,8 +67,21 @@ class PortraitAvatar extends StatelessWidget {
         ],
       ),
       clipBehavior: Clip.antiAlias,
-      alignment: Alignment.center,
-      child: face,
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          if (path != null) const ColoredBox(color: Palette.deep),
+          face,
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: ring),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
 
     final Widget stacked = showEditBadge
