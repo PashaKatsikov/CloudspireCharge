@@ -249,9 +249,10 @@ class SettingsScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 14),
                         const Text(
-                          'All progress is stored on this device only. Nothing '
-                          'is uploaded, and the game runs without an internet '
-                          'connection.',
+                          'Trials, habits and your portrait stay on this device. '
+                          'We measure whether you found Cloudspire Charge on your '
+                          'own or through a campaign so we can keep the mountain '
+                          'worth climbing.',
                           style: TextStyle(
                             fontFamily: AppTheme.body,
                             fontSize: 12.5,

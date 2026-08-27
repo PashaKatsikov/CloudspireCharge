@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/art.dart';
+import '../../core/charge_beacon.dart';
 import '../../data/portrait_store.dart';
 import '../../data/storage.dart';
 import '../../state/app_state.dart';
@@ -63,6 +66,7 @@ class BootController extends ChangeNotifier {
       // The splash stays orientation-free; the game locks to portrait only when
       // the shell takes over, so a landscape device still gets a full splash.
       await SchedulerBinding.instance.endOfFrame;
+      unawaited(ChargeBeacon.instance.awaken());
     }),
   ];
 

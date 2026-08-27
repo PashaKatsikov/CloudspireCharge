@@ -17,6 +17,7 @@ class GameData {
     Set<String>? deities,
     AppSettings? settings,
     this.onboarded = false,
+    this.laurelWeekKey,
   }) : days = days ?? <String, DayRecord>{},
        habits = habits ?? <Habit>[],
        tasks = tasks ?? <PlanTask>[],
@@ -38,6 +39,7 @@ class GameData {
   final Set<String> deities;
   AppSettings settings;
   bool onboarded;
+  String? laurelWeekKey;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'version': 1,
@@ -58,6 +60,7 @@ class GameData {
     'deities': deities.toList(),
     'settings': settings.toJson(),
     'onboarded': onboarded,
+    'laurelWeek': laurelWeekKey,
   };
 
   static GameData fromJson(Map<String, dynamic> json) {
@@ -101,6 +104,7 @@ class GameData {
             ),
       ),
       onboarded: json['onboarded'] as bool? ?? false,
+      laurelWeekKey: json['laurelWeek'] as String?,
     );
   }
 }

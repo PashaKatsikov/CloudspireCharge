@@ -30,6 +30,8 @@
 	<string>Cloudspire Charge uses the camera so you can capture a portrait for your sanctum profile.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Cloudspire Charge uses your photo library so you can choose a portrait for your sanctum profile.</string>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>Cloudspire Charge uses this to measure which stories about restoring Olympus helped you find the app, so we can keep the daily trials useful.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

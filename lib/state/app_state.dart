@@ -26,6 +26,8 @@ const int kTaskReward = 3;
 const int kMaxRerolls = 2;
 const int kMaxStoredDays = 730;
 const int kOracleFavorBonus = 1;
+const int kLaurelGift = 22;
+const int kLaurelDaysNeeded = 5;
 
 class AppState extends ChangeNotifier {
   AppState(this._storage, {this._portraits}) : _data = _storage.load() {
@@ -102,6 +104,25 @@ class AppState extends ChangeNotifier {
   String? get portraitPath => _portraits?.pathOrNull;
 
   String get zeusLine => MotivationCatalog.lineFor(today);
+
+  String get currentWeekKey => DayKey.weekKey(today);
+
+  int get weekActiveDays {
+    final DateTime start = DayKey.weekStart(today);
+    int count = 0;
+    for (int i = 0; i < 7; i++) {
+      final DateTime day = start.add(Duration(days: i));
+      if (day.isAfter(today)) break;
+      final DayRecord? record = _data.days[DayKey.of(day)];
+      if (record != null && record.hasActivity) count++;
+    }
+    return count;
+  }
+
+  bool get laurelClaimedThisWeek => _data.laurelWeekKey == currentWeekKey;
+
+  bool get laurelReady =>
+      weekActiveDays >= kLaurelDaysNeeded && !laurelClaimedThisWeek;
 
   List<PlanTask> tasksFor(String dayKey) =>
       _data.tasks.where((PlanTask t) => t.date == dayKey).toList()
@@ -504,6 +525,17 @@ class AppState extends ChangeNotifier {
     _persist();
     notifyListeners();
     return PantheonCatalog.deity(structure.deityId);
+  }
+
+  int claimLaurel() {
+    if (!laurelReady) return 0;
+    _data.laurelWeekKey = currentWeekKey;
+    _data.lightning += kLaurelGift;
+    _data.lifetimeLightning += kLaurelGift;
+    todayRecord.earned += kLaurelGift;
+    _persist();
+    notifyListeners();
+    return kLaurelGift;
   }
 
   // ------------------------------------------------------------------ oracle

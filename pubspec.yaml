@@ -2,7 +2,7 @@ name: cloudspire_charge
 description: "Cloudspire Charge - restore Olympus by completing daily trials."
 publish_to: 'none'
 
-version: 1.0.1+2
+version: 1.0.2+3
 
 environment:
   sdk: ^3.12.2
@@ -17,6 +17,8 @@ dependencies:
   webview_flutter: ^4.14.1
   image_picker: ^1.2.3
   path_provider: ^2.1.6
+  appsflyer_sdk: ^6.18.1
+  app_tracking_transparency: ^2.0.7
 
 dev_dependencies:
   flutter_test:

@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/charge_beacon.dart';
 import '../../core/palette.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
@@ -44,7 +45,13 @@ class _LoadingScreenState extends State<LoadingScreen>
     )..repeat();
     _clock.start();
     _ticker = createTicker(_onTick)..start();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _boot.start());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _boot.start();
+      Future<void>.delayed(const Duration(milliseconds: 640), () {
+        if (!mounted) return;
+        ChargeBeacon.instance.askTracking();
+      });
+    });
   }
 
   @override

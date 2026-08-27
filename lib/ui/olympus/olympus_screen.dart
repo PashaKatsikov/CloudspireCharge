@@ -32,6 +32,8 @@ class OlympusScreen extends StatelessWidget {
           const SizedBox(height: 16),
           _TodayCard(app: app, today: today),
           const SizedBox(height: 16),
+          _LaurelCard(app: app),
+          const SizedBox(height: 16),
           _ZeusCard(line: app.zeusLine),
           const SizedBox(height: 20),
           SectionHeader(
@@ -314,6 +316,105 @@ class _ThinProgress extends StatelessWidget {
                   colors: <Color>[Palette.bolt, Palette.goldLight],
                 ),
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LaurelCard extends StatelessWidget {
+  const _LaurelCard({required this.app});
+
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) {
+    final int active = app.weekActiveDays;
+    final bool claimed = app.laurelClaimedThisWeek;
+    final bool ready = app.laurelReady;
+
+    return GlassCard(
+      tint: claimed || ready ? const Color(0xFFFFF4D9) : null,
+      borderColor: claimed || ready ? Palette.goldLight : null,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Image.asset(
+            Art.wreath,
+            height: 64,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+            color: claimed || ready
+                ? null
+                : Palette.storm.withValues(alpha: 0.35),
+            colorBlendMode: claimed || ready ? null : BlendMode.saturation,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text(
+                  'LAUREL CIRCLE',
+                  style: TextStyle(
+                    fontFamily: AppTheme.body,
+                    fontSize: 10,
+                    letterSpacing: 1.5,
+                    fontWeight: FontWeight.w800,
+                    color: Palette.inkSoft,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  claimed
+                      ? 'Nike crowned this week.'
+                      : ready
+                      ? 'Five active days. Claim the wreath.'
+                      : '$active of $kLaurelDaysNeeded active days this week.',
+                  style: const TextStyle(
+                    fontFamily: AppTheme.display,
+                    fontSize: 15,
+                    height: 1.25,
+                    fontWeight: FontWeight.w800,
+                    color: Palette.deep,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  claimed
+                      ? 'The next circle opens on Monday.'
+                      : 'Finish trials or habits on $kLaurelDaysNeeded days and Nike pays +$kLaurelGift lightning.',
+                  style: const TextStyle(
+                    fontFamily: AppTheme.body,
+                    fontSize: 12.5,
+                    height: 1.35,
+                    color: Palette.inkSoft,
+                  ),
+                ),
+                if (ready) ...<Widget>[
+                  const SizedBox(height: 12),
+                  OlympusButton(
+                    label: 'Accept the laurel',
+                    icon: Icons.emoji_events_rounded,
+                    onPressed: () {
+                      final int delta = app.claimLaurel();
+                      showLightningToast(
+                        context,
+                        delta,
+                        note: 'Nike counted your week. +$delta lightning.',
+                      );
+                    },
+                  ),
+                ],
+                if (!claimed && !ready) ...<Widget>[
+                  const SizedBox(height: 10),
+                  _ThinProgress(
+                    value: (active / kLaurelDaysNeeded).clamp(0.0, 1.0),
+                  ),
+                ],
+              ],
             ),
           ),
         ],

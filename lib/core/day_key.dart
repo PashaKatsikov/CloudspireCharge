@@ -67,6 +67,14 @@ abstract final class DayKey {
   static String pretty(DateTime date) =>
       '${weekdayShort[date.weekday - 1]}, ${monthName[date.month - 1]} ${date.day}';
 
+  /// Monday of the ISO week that contains [day], at local midnight.
+  static DateTime weekStart(DateTime day) {
+    final DateTime noon = DateTime(day.year, day.month, day.day);
+    return noon.subtract(Duration(days: noon.weekday - 1));
+  }
+
+  static String weekKey(DateTime day) => of(weekStart(day));
+
   static String monthLabel(DateTime date) =>
       '${monthName[date.month - 1]} ${date.year}';
 

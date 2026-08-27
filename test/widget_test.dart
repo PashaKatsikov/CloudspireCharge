@@ -44,4 +44,9 @@ void main() {
     expect(reading.favoredCategory, isA<TrialCategory>());
     expect(reading.favorLine, contains(reading.favoredCategory.label));
   });
+
+  test('week start lands on Monday', () {
+    expect(DayKey.weekStart(DateTime(2026, 8, 27)), DateTime(2026, 8, 24));
+    expect(DayKey.weekKey(DateTime(2026, 8, 27)), '2026-08-24');
+  });
 }
