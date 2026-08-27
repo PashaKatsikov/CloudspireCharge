@@ -18,7 +18,7 @@ class ChargeBeacon {
   static final ChargeBeacon instance = ChargeBeacon._();
 
   static const String _devKey = 'fLpSMSUf4CPowPeKXtLB8M';
-  static const String _appleAppId = '';
+  static const String _appleAppId = '6797953866';
   static const String _originKey = 'cloudspire_install_origin';
 
   AppsflyerSdk? _sdk;
