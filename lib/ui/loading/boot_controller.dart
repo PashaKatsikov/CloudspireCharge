@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../../aether/aether_router.dart';
+import '../../aether/veil/aether_models.dart';
 import '../../core/art.dart';
-import '../../core/charge_beacon.dart';
-import '../../core/dawn_herald.dart';
 import '../../data/portrait_store.dart';
 import '../../data/storage.dart';
 import '../../state/app_state.dart';
@@ -25,9 +25,10 @@ class _BootStep {
 /// [progress] is a hard ceiling produced by finished steps; the bar can never
 /// run ahead of the app, and it only reports 1.0 once every step has returned.
 class BootController extends ChangeNotifier {
-  BootController(this._context);
+  BootController(this._context, {this.router});
 
   final BuildContext _context;
+  final AetherRouter? router;
 
   double _progress = 0;
   String _label = 'Summoning the sky';
@@ -36,6 +37,7 @@ class BootController extends ChangeNotifier {
 
   Storage? storage;
   AppState? appState;
+  OrbitDestination destination = const SanctumNest();
 
   double get progress => _progress;
   String get label => _label;
@@ -46,32 +48,51 @@ class BootController extends ChangeNotifier {
     _BootStep('Summoning the sky', 1, (BootController c) async {
       await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     }),
-    _BootStep('Opening the archives', 3, (BootController c) async {
-      c.storage = await Storage.open();
+    _BootStep('Painting Olympus', 2, (BootController c) async {
+      await c._precacheSplash();
     }),
-    _BootStep('Painting Olympus', 3, (BootController c) async {
-      await c._precache();
+    _BootStep('Reading the winds', 5, (BootController c) async {
+      final AetherRouter? gate = c.router;
+      if (gate == null) {
+        c.destination = const SanctumNest();
+        return;
+      }
+      try {
+        c.destination = await gate.decide(
+          onProgress: (double value) {
+            c._label = value < 1 ? 'Reading the winds' : 'Ready';
+            c.notifyListeners();
+          },
+        );
+      } catch (error, stack) {
+        assert(() { debugPrint('Orbit decide failed: $error\n$stack'); return true; }());
+        c.destination = gate.vault.route == NimbusLane.sanctum
+            ? const SanctumNest()
+            : const SignalGapNest(returnToSanctum: false);
+      }
     }),
-    _BootStep('Reading your ledger', 2, (BootController c) async {
+    _BootStep('Reading your ledger', 3, (BootController c) async {
+      if (c.destination is! SanctumNest) return;
+      try {
+        c.storage = await Storage.open();
+      } catch (error, stack) {
+        assert(() { debugPrint('Boot step "Opening the archives" failed: $error\n$stack'); return true; }());
+        c._error = error;
+        return;
+      }
       PortraitStore? portraits;
       try {
         portraits = await PortraitStore.open();
       } catch (error, stack) {
-        debugPrint('Portrait store skipped: $error\n$stack');
+        assert(() { debugPrint('Portrait store skipped: $error\n$stack'); return true; }());
       }
       final AppState state = AppState(c.storage!, portraits: portraits);
       c.appState = state;
       await state.flush();
+      await c._precacheGame();
     }),
     _BootStep('Charging the bolts', 1, (BootController c) async {
-      // The splash stays orientation-free; the game locks to portrait only when
-      // the shell takes over, so a landscape device still gets a full splash.
       await SchedulerBinding.instance.endOfFrame;
-      unawaited(ChargeBeacon.instance.awaken());
-      final AppState? state = c.appState;
-      if (state != null) {
-        unawaited(DawnHerald.instance.bind(state.settings));
-      }
     }),
   ];
 
@@ -88,9 +109,8 @@ class BootController extends ChangeNotifier {
       try {
         await step.run(this);
       } catch (error, stack) {
-        debugPrint('Boot step "${step.label}" failed: $error\n$stack');
-        // A failing optional service must never block the launch.
-        if (step.label == 'Opening the archives') _error = error;
+        assert(() { debugPrint('Boot step "${step.label}" failed: $error\n$stack'); return true; }());
+        if (step.label == 'Reading your ledger') _error = error;
       }
       done += step.weight;
       _progress = done / total;
@@ -102,18 +122,24 @@ class BootController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _precache() async {
-    const List<String> assets = <String>[
+  Future<void> _precacheSplash() async {
+    await _warm(<String>[
       'assets/Vertical_Loading_Screen.webp',
       'assets/Horizontal_Loading_Screen.webp',
-      ...Art.preload,
-    ];
+    ]);
+  }
+
+  Future<void> _precacheGame() async {
+    await _warm(Art.preload);
+  }
+
+  Future<void> _warm(List<String> assets) async {
     for (final String asset in assets) {
       if (!_context.mounted) return;
       try {
         await precacheImage(AssetImage(asset), _context);
       } catch (error) {
-        debugPrint('Could not precache $asset: $error');
+        assert(() { debugPrint('Could not precache $asset: $error'); return true; }());
       }
     }
   }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -6,7 +7,12 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/charge_beacon.dart';
+import '../../aether/aether_router.dart';
+import '../../aether/veil/aether_models.dart';
+import '../../aether/surfaces/aether_portal.dart';
+import '../../aether/surfaces/bonus_invite.dart';
+import '../../aether/surfaces/signal_gap_page.dart';
+import '../../core/dawn_herald.dart';
 import '../../core/palette.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
@@ -16,7 +22,9 @@ import 'boot_controller.dart';
 /// The splash. Works in both orientations; the game locks to portrait right
 /// after this screen hands over.
 class LoadingScreen extends StatefulWidget {
-  const LoadingScreen({super.key});
+  const LoadingScreen({super.key, this.router});
+
+  final AetherRouter? router;
 
   @override
   State<LoadingScreen> createState() => _LoadingScreenState();
@@ -24,8 +32,13 @@ class LoadingScreen extends StatefulWidget {
 
 class _LoadingScreenState extends State<LoadingScreen>
     with TickerProviderStateMixin {
-  /// Even on a fast device the bar should read as a deliberate fill.
-  static const Duration _minimumFill = Duration(milliseconds: 2400);
+  /// After the first real work (~25%), cruise toward 80% over this window.
+  static const int _cruiseMs = 4000;
+  static const double _cruiseFrom = 0.25;
+  static const double _cruiseTo = 0.80;
+
+  /// Snap the last 20% only once boot is actually done.
+  static const int _finishMs = 420;
 
   late final BootController _boot;
   late final Ticker _ticker;
@@ -34,11 +47,15 @@ class _LoadingScreenState extends State<LoadingScreen>
   final Stopwatch _clock = Stopwatch();
   double _shown = 0;
   bool _handedOver = false;
+  int? _cruiseOriginMs;
+  int? _finishOriginMs;
+  double? _finishFrom;
 
   @override
   void initState() {
     super.initState();
-    _boot = BootController(context)..addListener(_onBootChanged);
+    _boot = BootController(context, router: widget.router)
+      ..addListener(_onBootChanged);
     _shine = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
@@ -47,10 +64,6 @@ class _LoadingScreenState extends State<LoadingScreen>
     _ticker = createTicker(_onTick)..start();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _boot.start();
-      Future<void>.delayed(const Duration(milliseconds: 640), () {
-        if (!mounted) return;
-        ChargeBeacon.instance.askTracking();
-      });
     });
   }
 
@@ -67,32 +80,120 @@ class _LoadingScreenState extends State<LoadingScreen>
   void _onBootChanged() => setState(() {});
 
   void _onTick(Duration _) {
-    // The ceiling is whichever is smaller: the work actually done, or the
-    // elapsed share of the minimum fill time. The bar therefore always moves
-    // left to right and can never complete early.
-    final double timeCeiling =
-        _clock.elapsedMilliseconds / _minimumFill.inMilliseconds;
-    final double ceiling = math.min(
-      _boot.progress,
-      timeCeiling.clamp(0.0, 1.0),
-    );
-    if ((ceiling - _shown).abs() < 0.0005) {
-      if (_shown != ceiling) setState(() => _shown = ceiling);
-    } else {
-      setState(() => _shown += (ceiling - _shown) * 0.12);
+    if (_handedOver) return;
+
+    // Offline: do not wait for the bar. Boot already finished vault/agent
+    // in main() and the remaining splash steps; Retry re-runs LoadingScreen.
+    if (_boot.finished && _boot.destination is SignalGapNest) {
+      _launch();
+      return;
     }
 
-    if (!_handedOver && _boot.finished && _shown >= 0.999) {
+    final double target = _displayTarget();
+    setState(() => _shown = target);
+
+    if (_boot.finished && _shown >= 0.995) {
+      setState(() => _shown = 1);
+      if (_handedOver) return;
       _handedOver = true;
       _ticker.stop();
-      _goToApp();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_goToApp());
+      });
     }
   }
 
-  void _goToApp() {
+  double _displayTarget() {
+    if (!_boot.finished) {
+      final double real = _boot.progress;
+      if (real < _cruiseFrom) {
+        _cruiseOriginMs = null;
+        return real;
+      }
+      _cruiseOriginMs ??= _clock.elapsedMilliseconds;
+      final double t =
+          ((_clock.elapsedMilliseconds - _cruiseOriginMs!) / _cruiseMs).clamp(
+            0.0,
+            1.0,
+          );
+      return _cruiseFrom + (_cruiseTo - _cruiseFrom) * t;
+    }
+
+    _finishFrom ??= _shown;
+    _finishOriginMs ??= _clock.elapsedMilliseconds;
+    final double t =
+        ((_clock.elapsedMilliseconds - _finishOriginMs!) / _finishMs).clamp(
+          0.0,
+          1.0,
+        );
+    final double eased = Curves.easeOutCubic.transform(t);
+    return _finishFrom! + (1.0 - _finishFrom!) * eased;
+  }
+
+  void _launch() {
+    if (_handedOver) return;
+    _handedOver = true;
+    _ticker.stop();
+    unawaited(_goToApp());
+  }
+
+  Future<void> _goToApp() async {
+    if (!mounted) return;
+    final AetherRouter? router = widget.router;
+    final OrbitDestination destination = _boot.destination;
+
+    if (destination is SignalGapNest && router != null) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => SignalGapPage(
+            probe: router.probe,
+            retryBuilder: (_) => LoadingScreen(router: router),
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (destination is AetherNest && router != null) {
+      await DawnHerald.instance.silence();
+      await router.armRemoteSignals();
+      if (!mounted) return;
+
+      Widget portalBuilder(BuildContext _) => AetherPortal(
+        url: destination.url,
+        coldLaunch: destination.coldLaunch,
+        vault: router.vault,
+        probe: router.probe,
+        notifications: router.notifications,
+        agent: router.agent,
+      );
+
+      if (router.vault.shouldShowPushInvite &&
+          await router.notifications.canOfferPermission()) {
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => BonusInvite(
+              vault: router.vault,
+              notifications: router.notifications,
+              nextBuilder: portalBuilder,
+              onTokenReady: router.notePushToken,
+            ),
+          ),
+        );
+        return;
+      }
+      if (!mounted) return;
+      Navigator.of(
+        context,
+      ).pushReplacement(MaterialPageRoute<void>(builder: portalBuilder));
+      return;
+    }
+
     final AppState? state = _boot.appState;
     if (state == null || !mounted) return;
-    // The game itself is a vertical experience.
+    await DawnHerald.instance.bind(state.settings);
+    if (!mounted) return;
     SystemChrome.setPreferredOrientations(<DeviceOrientation>[
       DeviceOrientation.portraitUp,
     ]);
@@ -115,9 +216,7 @@ class _LoadingScreenState extends State<LoadingScreen>
     );
   }
 
-  /// Work can finish before the bar does; never claim to be ready early.
-  String get _caption =>
-      _boot.finished && _shown < 0.999 ? 'Charging the bolts' : _boot.label;
+  int get _percent => _shown >= 0.995 ? 100 : (_shown * 100).floor();
 
   @override
   Widget build(BuildContext context) {
@@ -152,12 +251,12 @@ class _LoadingScreenState extends State<LoadingScreen>
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
-                            _LoadingCaption(label: _caption),
+                            const _LoadingCaption(),
                             const SizedBox(height: 14),
                             _ProgressBar(value: _shown, shine: _shine),
                             const SizedBox(height: 12),
                             Text(
-                              '${(_shown * 100).floor()}%',
+                              '$_percent%',
                               style: const TextStyle(
                                 fontFamily: AppTheme.display,
                                 fontSize: 15,
@@ -207,9 +306,7 @@ class _BottomScrim extends StatelessWidget {
 }
 
 class _LoadingCaption extends StatefulWidget {
-  const _LoadingCaption({required this.label});
-
-  final String label;
+  const _LoadingCaption();
 
   @override
   State<_LoadingCaption> createState() => _LoadingCaptionState();
@@ -230,56 +327,31 @@ class _LoadingCaptionState extends State<_LoadingCaption>
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        AnimatedBuilder(
-          animation: _dots,
-          builder: (BuildContext context, _) {
-            final int count = (_dots.value * 4).floor() % 4;
-            return Text(
-              'Loading${'.' * count}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontFamily: AppTheme.display,
-                fontSize: 26,
-                height: 1.1,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 3,
-                color: Colors.white,
-                shadows: <Shadow>[
-                  Shadow(
-                    blurRadius: 16,
-                    color: Palette.storm,
-                    offset: Offset(0, 2),
-                  ),
-                  Shadow(blurRadius: 30, color: Palette.deep),
-                ],
+    return AnimatedBuilder(
+      animation: _dots,
+      builder: (BuildContext context, _) {
+        final int count = (_dots.value * 4).floor() % 4;
+        return Text(
+          'Loading${'.' * count}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontFamily: AppTheme.display,
+            fontSize: 26,
+            height: 1.1,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 3,
+            color: Colors.white,
+            shadows: <Shadow>[
+              Shadow(
+                blurRadius: 16,
+                color: Palette.storm,
+                offset: Offset(0, 2),
               ),
-            );
-          },
-        ),
-        const SizedBox(height: 8),
-        // Fixed height so a changing step label never nudges the bar below it.
-        SizedBox(
-          height: 20,
-          child: Text(
-            widget.label,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: AppTheme.body,
-              fontSize: 13.5,
-              height: 1.3,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.4,
-              color: Color(0xFFEFF7FF),
-              shadows: <Shadow>[Shadow(blurRadius: 10, color: Palette.deep)],
-            ),
+              Shadow(blurRadius: 30, color: Palette.deep),
+            ],
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 }

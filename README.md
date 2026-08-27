@@ -1,17 +1,12 @@
-# cloudspire_charge
+# Cloudspire Charge
 
-A new Flutter project.
+Restore Olympus by completing daily trials. Charge the spire, consult the oracle, and keep the sanctum in order as the sky around the mountain changes with your progress.
+
+Cloudspire Charge is a calm daily-ritual game: a handful of trials each day, a living Olympus scene, and a personal portrait for your sanctum.
 
 ## Getting Started
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter pub get
+flutter run
+```

@@ -58,7 +58,7 @@ class _SkyBackdropState extends State<SkyBackdrop>
             t: _controller.value,
             brightness: widget.brightness,
           ),
-          size: Size.infinite,
+          child: const SizedBox.expand(),
         ),
       ),
     );
@@ -94,7 +94,9 @@ class _SkyPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.width < 1 || size.height < 1) return;
     final Rect rect = Offset.zero & size;
+    final double unit = math.min(size.width, size.height);
 
     canvas.drawRect(
       rect,
@@ -112,23 +114,20 @@ class _SkyPainter extends CustomPainter {
         ).createShader(rect),
     );
 
-    // Sun glow behind the clouds.
+    // Sun glow behind the clouds. Sized from the short side so landscape
+    // does not fill the whole frame with a white blob.
+    final Offset sun = Offset(size.width * 0.78, size.height * 0.18);
+    final double sunRadius = unit * 0.55;
     canvas.drawCircle(
-      Offset(size.width * 0.78, size.height * 0.12),
-      size.width * 0.42,
+      sun,
+      sunRadius,
       Paint()
-        ..shader =
-            RadialGradient(
-              colors: <Color>[
-                const Color(0xFFFFF6D8).withValues(alpha: 0.55),
-                const Color(0xFFFFF6D8).withValues(alpha: 0),
-              ],
-            ).createShader(
-              Rect.fromCircle(
-                center: Offset(size.width * 0.78, size.height * 0.12),
-                radius: size.width * 0.42,
-              ),
-            ),
+        ..shader = RadialGradient(
+          colors: <Color>[
+            const Color(0xFFFFF6D8).withValues(alpha: 0.55),
+            const Color(0xFFFFF6D8).withValues(alpha: 0),
+          ],
+        ).createShader(Rect.fromCircle(center: sun, radius: sunRadius)),
     );
 
     for (final _Cloud cloud in _clouds) {
@@ -137,7 +136,7 @@ class _SkyPainter extends CustomPainter {
       _drawCloud(
         canvas,
         Offset(x, size.height * cloud.y),
-        size.width * 0.16 * cloud.scale,
+        unit * 0.22 * cloud.scale,
         cloud.opacity,
       );
     }

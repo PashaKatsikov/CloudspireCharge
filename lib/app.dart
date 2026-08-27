@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
+import 'aether/aether_router.dart';
 import 'core/theme.dart';
 import 'ui/loading/loading_screen.dart';
 
 class CloudspireApp extends StatelessWidget {
-  const CloudspireApp({super.key});
+  const CloudspireApp({super.key, this.router});
+
+  final AetherRouter? router;
 
   @override
   Widget build(BuildContext context) {
@@ -12,9 +15,8 @@ class CloudspireApp extends StatelessWidget {
       title: 'Cloudspire Charge',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(),
-      home: const LoadingScreen(),
+      home: LoadingScreen(router: router),
       builder: (BuildContext context, Widget? child) {
-        // Trials and stats stay readable no matter how large the system font is.
         final MediaQueryData media = MediaQuery.of(context);
         return MediaQuery(
           data: media.copyWith(

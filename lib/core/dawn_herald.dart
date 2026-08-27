@@ -51,6 +51,15 @@ class DawnHerald {
     await sync(settings);
   }
 
+  /// Cancels the local dawn bell. Used when the session is routed to the
+  /// aether (gray) path so local reminders never mix with remote push.
+  Future<void> silence() async {
+    try {
+      await awaken();
+      await _plugin.cancel(id: notificationId);
+    } catch (_) {}
+  }
+
   Future<bool> requestPermission() async {
     if (Platform.isIOS) {
       final bool? granted = await _plugin
@@ -129,9 +138,6 @@ class DawnHerald {
   }
 
   static void _log(String Function() build) {
-    assert(() {
-      debugPrint(build());
-      return true;
-    }());
+    assert(() { debugPrint(build()); return true; }());
   }
 }

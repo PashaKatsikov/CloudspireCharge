@@ -26,7 +26,7 @@ class Storage {
       final Object? decoded = jsonDecode(raw);
       if (decoded is Map<String, dynamic>) return GameData.fromJson(decoded);
     } catch (error, stack) {
-      debugPrint('Corrupted save discarded: $error\n$stack');
+      assert(() { debugPrint('Corrupted save discarded: $error\n$stack'); return true; }());
     }
     return GameData();
   }
