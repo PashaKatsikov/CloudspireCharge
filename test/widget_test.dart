@@ -27,4 +27,21 @@ void main() {
     expect(OracleCatalog.readingFor(date).luckyNumber, inInclusiveRange(1, 49));
     expect(OracleCatalog.readingFor(date).energy, inInclusiveRange(35, 100));
   });
+
+  test('every oracle card names a favored trial category', () {
+    for (final OracleCard card in OracleCatalog.cards) {
+      expect(card.favor, isNotNull);
+    }
+    final Set<TrialCategory> covered = OracleCatalog.cards
+        .map((OracleCard c) => c.favor)
+        .toSet();
+    expect(covered, TrialCategory.values.toSet());
+  });
+
+  test('oracle favor is part of the daily reading', () {
+    final DateTime date = DateTime(2026, 8, 5);
+    final OracleReading reading = OracleCatalog.readingFor(date);
+    expect(reading.favoredCategory, isA<TrialCategory>());
+    expect(reading.favorLine, contains(reading.favoredCategory.label));
+  });
 }

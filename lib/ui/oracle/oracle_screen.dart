@@ -393,6 +393,43 @@ class _CardFace extends StatelessWidget {
             ),
           ),
           const Spacer(),
+          _FavorChip(category: reading.favoredCategory),
+        ],
+      ),
+    );
+  }
+}
+
+class _FavorChip extends StatelessWidget {
+  const _FavorChip({required this.category});
+
+  final TrialCategory category;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        color: category.color.withValues(alpha: 0.14),
+        border: Border.all(color: category.color.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(Icons.auto_awesome, size: 13, color: category.color),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              '${category.label} trials · +1 lightning',
+              style: TextStyle(
+                fontFamily: AppTheme.body,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: category.color,
+              ),
+            ),
+          ),
         ],
       ),
     );

@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/art.dart';
+import '../../core/build_stamp.dart';
 import '../../core/links.dart';
 import '../../core/palette.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../../data/portrait_store.dart';
 import '../../state/app_state.dart';
 import '../web/web_page.dart';
 import '../widgets/common.dart';
+import '../widgets/portrait_avatar.dart';
 import '../widgets/sky_backdrop.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -31,6 +34,61 @@ class SettingsScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 70, 16, 40),
                 children: <Widget>[
+                  const SectionHeader(
+                    title: 'Sanctum portrait',
+                    subtitle: 'A face for the mountain you are raising.',
+                  ),
+                  GlassCard(
+                    child: Row(
+                      children: <Widget>[
+                        PortraitAvatar(
+                          path: app.portraitPath,
+                          size: 72,
+                          showEditBadge: true,
+                          onTap: () => _editPortrait(context, app),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              const Text(
+                                'Your likeness',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.display,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: Palette.deep,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                app.portraitPath == null
+                                    ? 'Take a photo or choose one from your library.'
+                                    : 'Tap to replace or remove this portrait.',
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.body,
+                                  fontSize: 12.5,
+                                  height: 1.35,
+                                  color: Palette.inkSoft,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              OlympusButton(
+                                label: app.portraitPath == null
+                                    ? 'Add photo'
+                                    : 'Change',
+                                icon: Icons.camera_alt_rounded,
+                                tone: OlympusButtonTone.quiet,
+                                onPressed: () => _editPortrait(context, app),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
                   const SectionHeader(
                     title: 'Gameplay',
                     subtitle: 'Tune the daily rhythm to your life.',
@@ -177,7 +235,7 @@ class SettingsScreen extends StatelessWidget {
                                   ),
                                   SizedBox(height: 2),
                                   Text(
-                                    'Version 1.0.0  •  com.cloudspire.chargegame',
+                                    '${BuildStamp.label}  •  com.cloudspire.chargegame',
                                     style: TextStyle(
                                       fontFamily: AppTheme.body,
                                       fontSize: 11.5,
@@ -252,6 +310,75 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  static Future<void> _editPortrait(BuildContext context, AppState app) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+          child: GlassCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const Text(
+                  'Sanctum portrait',
+                  style: TextStyle(
+                    fontFamily: AppTheme.display,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: Palette.deep,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Kept only on this device.',
+                  style: TextStyle(
+                    fontFamily: AppTheme.body,
+                    fontSize: 12,
+                    color: Palette.inkSoft,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _LinkRow(
+                  icon: Icons.photo_camera_rounded,
+                  title: 'Take a photo',
+                  subtitle: 'Use the camera',
+                  onTap: () async {
+                    Navigator.of(sheetContext).pop();
+                    await app.setPortrait(PortraitSource.camera);
+                  },
+                ),
+                const Divider(height: 1),
+                _LinkRow(
+                  icon: Icons.photo_library_rounded,
+                  title: 'Choose from library',
+                  subtitle: 'Pick an existing picture',
+                  onTap: () async {
+                    Navigator.of(sheetContext).pop();
+                    await app.setPortrait(PortraitSource.gallery);
+                  },
+                ),
+                if (app.portraitPath != null) ...<Widget>[
+                  const Divider(height: 1),
+                  _LinkRow(
+                    icon: Icons.delete_outline_rounded,
+                    title: 'Remove portrait',
+                    subtitle: 'Return to the marble seal',
+                    onTap: () async {
+                      Navigator.of(sheetContext).pop();
+                      await app.clearPortrait();
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

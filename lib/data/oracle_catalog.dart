@@ -8,11 +8,13 @@ class OracleCard {
     required this.name,
     required this.meaning,
     required this.icon,
+    required this.favor,
   });
 
   final String name;
   final String meaning;
   final IconData icon;
+  final TrialCategory favor;
 }
 
 @immutable
@@ -37,91 +39,109 @@ abstract final class OracleCatalog {
       name: 'The Thunderbolt',
       meaning: 'Decide fast today. Hesitation costs more than a wrong turn.',
       icon: Icons.bolt_rounded,
+      favor: TrialCategory.focus,
     ),
     OracleCard(
       name: 'The Owl',
       meaning: 'Watch before you act. The quiet detail is the important one.',
       icon: Icons.visibility_rounded,
+      favor: TrialCategory.mind,
     ),
     OracleCard(
       name: 'The Laurel',
       meaning: 'Something you started earlier finally pays out. Accept it.',
       icon: Icons.emoji_events_rounded,
+      favor: TrialCategory.spirit,
     ),
     OracleCard(
       name: 'The Lyre',
       meaning: 'Make room for beauty. Ten minutes of it will reset the day.',
       icon: Icons.music_note_rounded,
+      favor: TrialCategory.spirit,
     ),
     OracleCard(
       name: 'The Hearth',
       meaning: 'Tend to home and rest. Recovery is also a form of progress.',
       icon: Icons.local_fire_department_rounded,
+      favor: TrialCategory.social,
     ),
     OracleCard(
       name: 'The Labyrinth',
       meaning: 'A tangled task needs one thread, not one more plan.',
       icon: Icons.route_rounded,
+      favor: TrialCategory.focus,
     ),
     OracleCard(
       name: 'The Ferryman',
       meaning: 'Let something end today. Endings free the hands.',
       icon: Icons.sailing_rounded,
+      favor: TrialCategory.spirit,
     ),
     OracleCard(
       name: 'The Olive Branch',
       meaning: 'Peace is available if you speak first.',
       icon: Icons.spa_rounded,
+      favor: TrialCategory.social,
     ),
     OracleCard(
       name: 'The Golden Fleece',
       meaning: 'An ambitious goal is closer than the fear suggests.',
       icon: Icons.workspace_premium_rounded,
+      favor: TrialCategory.body,
     ),
     OracleCard(
       name: 'The Winged Sandals',
       meaning: 'Move quickly on small errands and the day opens up.',
       icon: Icons.directions_run_rounded,
+      favor: TrialCategory.focus,
     ),
     OracleCard(
       name: 'The Column',
       meaning: 'Repeat the boring habit. Structure is built, not felt.',
       icon: Icons.view_column_rounded,
+      favor: TrialCategory.focus,
     ),
     OracleCard(
       name: 'The Oracle Smoke',
       meaning: 'Not everything must be understood today. Gather data.',
       icon: Icons.blur_on_rounded,
+      favor: TrialCategory.mind,
     ),
     OracleCard(
       name: 'The Trident',
       meaning: 'Three things matter today. Name them and cut the rest.',
       icon: Icons.grain_rounded,
+      favor: TrialCategory.body,
     ),
     OracleCard(
       name: 'The Phoenix Feather',
       meaning: 'A restart is allowed. Yesterday does not own today.',
       icon: Icons.local_fire_department_outlined,
+      favor: TrialCategory.spirit,
     ),
     OracleCard(
       name: 'The Amphora',
       meaning: 'Fill your reserves: water, sleep, savings, patience.',
       icon: Icons.water_drop_rounded,
+      favor: TrialCategory.body,
     ),
     OracleCard(
       name: 'The Constellation',
       meaning: 'Zoom out. Today is one point in a longer line.',
       icon: Icons.auto_awesome_rounded,
+      favor: TrialCategory.mind,
     ),
     OracleCard(
       name: 'The Shield',
       meaning: 'Protect your attention. Say no once and mean it.',
       icon: Icons.shield_moon_rounded,
+      favor: TrialCategory.focus,
     ),
     OracleCard(
       name: 'The Chariot',
       meaning: 'Momentum is on your side. Add one more push.',
       icon: Icons.rocket_launch_rounded,
+      favor: TrialCategory.body,
     ),
   ];
 
@@ -241,6 +261,7 @@ abstract final class OracleCatalog {
       luck: 30 + hash(113) % 71,
       quote: quote.text,
       quoteAuthor: quote.author,
+      favoredCategory: card.favor,
     );
   }
 }

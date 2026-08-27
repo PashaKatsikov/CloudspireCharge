@@ -3,6 +3,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/art.dart';
+import '../../data/portrait_store.dart';
 import '../../data/storage.dart';
 import '../../state/app_state.dart';
 
@@ -48,7 +49,13 @@ class BootController extends ChangeNotifier {
       await c._precache();
     }),
     _BootStep('Reading your ledger', 2, (BootController c) async {
-      final AppState state = AppState(c.storage!);
+      PortraitStore? portraits;
+      try {
+        portraits = await PortraitStore.open();
+      } catch (error, stack) {
+        debugPrint('Portrait store skipped: $error\n$stack');
+      }
+      final AppState state = AppState(c.storage!, portraits: portraits);
       c.appState = state;
       await state.flush();
     }),

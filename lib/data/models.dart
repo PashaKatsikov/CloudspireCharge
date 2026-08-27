@@ -270,6 +270,7 @@ class OracleReading {
     required this.luck,
     required this.quote,
     required this.quoteAuthor,
+    required this.favoredCategory,
   });
 
   final String cardName;
@@ -282,6 +283,10 @@ class OracleReading {
   final int luck;
   final String quote;
   final String quoteAuthor;
+  final TrialCategory favoredCategory;
+
+  String get favorLine =>
+      '${favoredCategory.label} trials pay +1 lightning today.';
 }
 
 class AppSettings {

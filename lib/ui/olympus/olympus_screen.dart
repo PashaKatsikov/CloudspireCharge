@@ -11,6 +11,7 @@ import '../../state/app_state.dart';
 import '../settings/settings_screen.dart';
 import '../widgets/common.dart';
 import '../widgets/olympus_scene.dart';
+import '../widgets/portrait_avatar.dart';
 
 class OlympusScreen extends StatelessWidget {
   const OlympusScreen({super.key});
@@ -25,7 +26,7 @@ class OlympusScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
         children: <Widget>[
-          _Header(lightning: app.lightning),
+          _Header(lightning: app.lightning, portraitPath: app.portraitPath),
           const SizedBox(height: 14),
           _SceneCard(app: app),
           const SizedBox(height: 16),
@@ -62,9 +63,10 @@ class OlympusScreen extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.lightning});
+  const _Header({required this.lightning, required this.portraitPath});
 
   final int lightning;
+  final String? portraitPath;
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +81,19 @@ class _Header extends StatelessWidget {
             filterQuality: FilterQuality.medium,
           ),
         ),
+        PortraitAvatar(
+          path: portraitPath,
+          size: 40,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ChangeNotifierProvider<AppState>.value(
+                value: context.read<AppState>(),
+                child: const SettingsScreen(),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
         LightningPill(amount: lightning),
         const SizedBox(width: 8),
         _RoundIconButton(

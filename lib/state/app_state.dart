@@ -7,6 +7,7 @@ import '../data/game_data.dart';
 import '../data/models.dart';
 import '../data/oracle_catalog.dart';
 import '../data/pantheon_catalog.dart';
+import '../data/portrait_store.dart';
 import '../data/storage.dart';
 import '../data/trial_catalog.dart';
 
@@ -24,13 +25,15 @@ const int kHabitReward = 5;
 const int kTaskReward = 3;
 const int kMaxRerolls = 2;
 const int kMaxStoredDays = 730;
+const int kOracleFavorBonus = 1;
 
 class AppState extends ChangeNotifier {
-  AppState(this._storage) : _data = _storage.load() {
+  AppState(this._storage, {this._portraits}) : _data = _storage.load() {
     _ensureToday();
   }
 
   final Storage _storage;
+  final PortraitStore? _portraits;
   GameData _data;
 
   String _todayKey = DayKey.todayKey();
@@ -93,6 +96,10 @@ class AppState extends ChangeNotifier {
   OracleReading get oracle => OracleCatalog.readingFor(today);
 
   bool get oracleRevealed => todayRecord.oracleRevealed;
+
+  TrialCategory get favoredCategory => oracle.favoredCategory;
+
+  String? get portraitPath => _portraits?.pathOrNull;
 
   String get zeusLine => MotivationCatalog.lineFor(today);
 
@@ -213,7 +220,9 @@ class AppState extends ChangeNotifier {
       }
       flat += deity.blessing.flatPerTrial;
     }
-    return (template.reward * multiplier).round() + flat;
+    return (template.reward * multiplier).round() +
+        flat +
+        (template.category == favoredCategory ? kOracleFavorBonus : 0);
   }
 
   int get perfectDayBonus => pantheon.fold<int>(
@@ -499,6 +508,19 @@ class AppState extends ChangeNotifier {
 
   // ------------------------------------------------------------------ oracle
 
+  Future<bool> setPortrait(PortraitSource source) async {
+    final PortraitStore? store = _portraits;
+    if (store == null) return false;
+    await store.capture(source);
+    notifyListeners();
+    return store.exists;
+  }
+
+  Future<void> clearPortrait() async {
+    await _portraits?.clear();
+    notifyListeners();
+  }
+
   void revealOracle() {
     if (todayRecord.oracleRevealed) return;
     todayRecord.oracleRevealed = true;
@@ -523,6 +545,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> resetEverything() async {
     await _storage.wipe();
+    await _portraits?.clear();
     _data = GameData();
     _ensureToday();
     await _storage.save(_data);

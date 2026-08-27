@@ -56,9 +56,17 @@ class TrialsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           _ProgressBanner(app: app, today: today),
+          if (app.oracleRevealed) ...<Widget>[
+            const SizedBox(height: 12),
+            _FavorBanner(reading: app.oracle),
+          ],
           const SizedBox(height: 16),
           ...trials.map(
-            (TrialView trial) => _TrialCard(app: app, trial: trial),
+            (TrialView trial) => _TrialCard(
+              app: app,
+              trial: trial,
+              favored: trial.template.category == app.favoredCategory,
+            ),
           ),
           const SizedBox(height: 8),
           _RerollHint(left: app.rerollsLeft),
@@ -160,11 +168,50 @@ class _ProgressBanner extends StatelessWidget {
   }
 }
 
+class _FavorBanner extends StatelessWidget {
+  const _FavorBanner({required this.reading});
+
+  final OracleReading reading;
+
+  @override
+  Widget build(BuildContext context) {
+    final TrialCategory category = reading.favoredCategory;
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      tint: category.color.withValues(alpha: 0.12),
+      borderColor: category.color.withValues(alpha: 0.35),
+      child: Row(
+        children: <Widget>[
+          Icon(reading.cardIcon, size: 22, color: category.color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '${reading.cardName} favors ${category.label} today. ${reading.favorLine}',
+              style: const TextStyle(
+                fontFamily: AppTheme.body,
+                fontSize: 12.5,
+                height: 1.35,
+                fontWeight: FontWeight.w600,
+                color: Palette.deep,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _TrialCard extends StatelessWidget {
-  const _TrialCard({required this.app, required this.trial});
+  const _TrialCard({
+    required this.app,
+    required this.trial,
+    required this.favored,
+  });
 
   final AppState app;
   final TrialView trial;
+  final bool favored;
 
   @override
   Widget build(BuildContext context) {
@@ -175,8 +222,16 @@ class _TrialCard extends StatelessWidget {
     return GlassCard(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
-      tint: done ? const Color(0xFFF2FBF6) : null,
-      borderColor: done ? const Color(0xFF9FE0C4) : null,
+      tint: done
+          ? const Color(0xFFF2FBF6)
+          : favored
+          ? accent.withValues(alpha: 0.10)
+          : null,
+      borderColor: done
+          ? const Color(0xFF9FE0C4)
+          : favored
+          ? accent.withValues(alpha: 0.45)
+          : null,
       onTap: () {
         final int delta = app.toggleTrial(template.id);
         showLightningToast(context, delta);
@@ -230,7 +285,10 @@ class _TrialCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 Row(
                   children: <Widget>[
-                    _CategoryChip(category: template.category),
+                    _CategoryChip(
+                      category: template.category,
+                      favored: favored,
+                    ),
                     const Spacer(),
                     if (!done && app.rerollsLeft > 0)
                       _MiniAction(
@@ -265,9 +323,10 @@ class _TrialCard extends StatelessWidget {
 }
 
 class _CategoryChip extends StatelessWidget {
-  const _CategoryChip({required this.category});
+  const _CategoryChip({required this.category, this.favored = false});
 
   final TrialCategory category;
+  final bool favored;
 
   @override
   Widget build(BuildContext context) {
@@ -292,6 +351,10 @@ class _CategoryChip extends StatelessWidget {
               color: category.color,
             ),
           ),
+          if (favored) ...<Widget>[
+            const SizedBox(width: 4),
+            Icon(Icons.auto_awesome, size: 12, color: category.color),
+          ],
         ],
       ),
     );
