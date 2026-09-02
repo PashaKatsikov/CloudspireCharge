@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../spire_orbit.dart';
 import '../veil/aether_models.dart';
+import '../veil/nimbus_link.dart';
 
 class SpireVault {
   static const String _laneKey = 'olympus::nimbus/lane';
@@ -11,8 +12,10 @@ class SpireVault {
   static const String _boltOkKey = 'olympus::nimbus/bolt_ok';
   static const String _boltHushKey = 'olympus::nimbus/bolt_hush';
   static const String _cacheUrlKey = 'olympus::nimbus/cache_url';
+  static const String _queuedUrlKey = 'olympus::nimbus/queued_url';
   static const String _stashUrlKey = 'olympus::nimbus/stash_url';
   static const String _ledgerMarker = 'olympus::nimbus/ledger_lifted';
+  static const String _stashRetired = 'olympus::nimbus/stash_retired';
 
   final FlutterSecureStorage _secure = const FlutterSecureStorage();
   late SharedPreferences _preferences;
@@ -20,6 +23,7 @@ class SpireVault {
   Future<void> initialize() async {
     _preferences = await SharedPreferences.getInstance();
     await _liftLegacyLedger();
+    await _retireStash();
   }
 
   NimbusLane get route => NimbusLane.parse(_preferences.getString(_laneKey));
@@ -52,18 +56,23 @@ class SpireVault {
         DateTime.now().millisecondsSinceEpoch ~/ 1000 >= expiry;
   }
 
-  Future<void> stashPushUrl(String url) async {
-    if (url.trim().isEmpty) return;
+  /// Parks a tapped destination for the surface that opens next. Used when a
+  /// notification is opened with no portal on screen to hand it to.
+  Future<void> queueUrl(String url) async {
+    final String? vetted = NimbusLink.normalize(url);
+    if (vetted == null) return;
     try {
-      await _secure.write(key: _stashUrlKey, value: url.trim());
+      await _secure.write(key: _queuedUrlKey, value: vetted);
     } catch (_) {}
   }
 
-  Future<String?> consumePushUrl() async {
+  /// One-shot read: a queued destination is consumed, never replayed. That is
+  /// the whole reason a tapped URL cannot outlive the launch it belongs to.
+  Future<String?> takeQueuedUrl() async {
     try {
-      final String? value = await _secure.read(key: _stashUrlKey);
-      if (value != null) await _secure.delete(key: _stashUrlKey);
-      return value;
+      final String? parked = await _secure.read(key: _queuedUrlKey);
+      if (parked != null) await _secure.delete(key: _queuedUrlKey);
+      return NimbusLink.normalize(parked);
     } catch (_) {
       return null;
     }
@@ -101,12 +110,24 @@ class SpireVault {
         to: _boltHushKey,
       );
       await _shiftSecure(from: SpireOrbit.legacyCacheUrlKey, to: _cacheUrlKey);
-      await _shiftSecure(from: SpireOrbit.legacyStashUrlKey, to: _stashUrlKey);
       await _preferences.setBool(_ledgerMarker, true);
     } catch (_) {
       // Marker stays unset so a later launch retries. Already-copied
       // slots are skipped because the destination key is present.
     }
+  }
+
+  /// The 1.0.3 stash was written on every tap and read without being cleared,
+  /// so a tap from an earlier launch could still beat the config weeks later.
+  /// [queueUrl] replaced it with a slot that is consumed on read; the old keys
+  /// are dropped once so no build can inherit a destination from that scheme.
+  Future<void> _retireStash() async {
+    if (_preferences.getBool(_stashRetired) == true) return;
+    try {
+      await _secure.delete(key: _stashUrlKey);
+      await _secure.delete(key: SpireOrbit.legacyStashUrlKey);
+      await _preferences.setBool(_stashRetired, true);
+    } catch (_) {}
   }
 
   Future<void> _shiftPrefString({

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'spire_orbit.dart';
 import 'veil/aether_models.dart';
+import 'veil/nimbus_link.dart';
 import 'veil/spire_trace.dart';
 import 'currents/aether_post.dart';
 import 'keep/bolt_relay.dart';
@@ -57,13 +58,22 @@ class AetherRouter {
     spireTrace(() => '[SPIRE.ROUTE] decide start route=${vault.route}');
 
     notifications.onTokenChanged = _refreshForToken;
-    final String? coldRoute = await TapBridge.consume();
-    if (coldRoute != null) {
+
+    // INVARIANT: the launch tap is taken before push bootstrap, the
+    // reachability probe and attribution. Every one of those can stall for
+    // seconds, and a tapped destination that loses that race leaves the user on
+    // the config URL instead of the link they actually tapped.
+    final String? launchTap = await TapBridge.consume();
+    if (launchTap != null) {
+      spireTrace(() => '[SPIRE.ROUTE] launch tap → $launchTap');
       await vault.saveRoute(NimbusLane.aether);
-      await vault.consumePushUrl();
+      notifications.noteLaunchTapConsumed();
+      // Anything parked by an earlier tap is stale next to the one that just
+      // opened the app.
+      await vault.takeQueuedUrl();
       unawaited(_backgroundDispatch());
       onProgress(1);
-      return AetherNest(coldRoute, coldLaunch: true);
+      return AetherNest(launchTap, coldLaunch: true);
     }
 
     onProgress(0.12);
@@ -114,12 +124,17 @@ class AetherRouter {
     if (!await probe.hasInterface()) {
       return const SignalGapNest(returnToSanctum: false);
     }
-    final String? pending = await vault.consumePushUrl();
-    if (pending != null && pending.isNotEmpty) {
+    // A tap parked while no surface could show it still outranks the cache and
+    // the config — it is the newest thing the user asked for.
+    final String? queued = await vault.takeQueuedUrl();
+    if (queued != null) {
+      spireTrace(() => '[SPIRE.ROUTE] queued tap → $queued');
       progress(1);
-      return AetherNest(pending);
+      return AetherNest(queued);
     }
-    final String? cached = await vault.savedUrl();
+    // Vetted on the way out too: a cache written by an older build predates the
+    // check that now happens when a config reply is parsed.
+    final String? cached = NimbusLink.normalize(await vault.savedUrl());
     if (cached != null && !vault.cachedUrlExpired) {
       progress(1);
       return AetherNest(cached);

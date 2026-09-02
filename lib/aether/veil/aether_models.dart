@@ -1,3 +1,5 @@
+import 'nimbus_link.dart';
+
 enum NimbusLane {
   sanctum,
   aether,
@@ -26,9 +28,13 @@ class OrbitReply {
 
   factory OrbitReply.fromJson(Map<String, dynamic> json) {
     final Object? rawExpiry = json['expires'];
+    final Object? rawUrl = json['url'];
     return OrbitReply(
       accepted: json['ok'] == true,
-      url: json['url'] is String ? json['url'] as String : null,
+      // Vetted here so a destination that no in-app WebView could open reads as
+      // no destination at all, rather than as a blank portal. It is also the
+      // form that gets cached, which keeps the cache and the config in step.
+      url: rawUrl is String ? NimbusLink.normalize(rawUrl) : null,
       expiresAt: rawExpiry is num
           ? rawExpiry.toInt()
           : int.tryParse(rawExpiry?.toString() ?? ''),

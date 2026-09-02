@@ -2,7 +2,7 @@ name: cloudspire_charge
 description: "Cloudspire Charge - restore Olympus by completing daily trials."
 publish_to: 'none'
 
-version: 1.0.3+4
+version: 1.0.3+5
 
 environment:
   sdk: ^3.12.2

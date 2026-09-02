@@ -8,27 +8,39 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
-import '../keep/bolt_relay.dart';
 import '../currents/nimbus_probe.dart';
 import '../currents/sky_agent.dart';
+import '../keep/bolt_relay.dart';
 import '../keep/spire_vault.dart';
+import '../veil/nimbus_link.dart';
+import '../veil/spire_trace.dart';
 import 'signal_gap_page.dart';
+
+/// Schemes the portal renders itself. Everything else is a hand-off to the OS.
+const Set<String> _inAppSchemes = <String>{
+  '',
+  'http',
+  'https',
+  'about',
+  'data',
+  'blob',
+};
 
 class AetherPortal extends StatefulWidget {
   const AetherPortal({
     super.key,
     required this.url,
     required this.vault,
-    required this.probe,
     required this.notifications,
+    required this.probe,
     required this.agent,
     this.coldLaunch = false,
   });
 
   final String url;
   final SpireVault vault;
-  final NimbusProbe probe;
   final BoltRelay notifications;
+  final NimbusProbe probe;
   final SkyAgent agent;
   final bool coldLaunch;
 
@@ -44,9 +56,15 @@ class _AetherPortalState extends State<AetherPortal>
   bool _coldReloadIssued = false;
   bool _offlineShown = false;
   int _redirectAttempts = 0;
+  int _pagesFinished = 0;
+  int _blankRetries = 0;
   String? _lastMainUrl;
   Size? _lastMetricsSize;
   double? _pinnedCssWidth;
+
+  /// Held in a field so the relay is handed the same callback that dispose
+  /// later checks for before clearing it.
+  late final void Function(String url) _tapSink = _onTapDestination;
 
   @override
   void initState() {
@@ -82,12 +100,7 @@ class _AetherPortalState extends State<AetherPortal>
           .setAllowsBackForwardNavigationGestures(true);
     }
 
-    widget.notifications.onDestination = (String url) {
-      final Uri? uri = Uri.tryParse(url);
-      if (mounted && uri != null && uri.hasScheme) {
-        _controller.loadRequest(uri);
-      }
-    };
+    widget.notifications.onDestination = _tapSink;
     _networkSubscription = widget.probe.changes.listen((
       List<ConnectivityResult> states,
     ) {
@@ -102,21 +115,24 @@ class _AetherPortalState extends State<AetherPortal>
       _settleColdViewport();
     } else {
       _viewportReady = true;
-      _controller.loadRequest(Uri.parse(widget.url));
+      _open(widget.url);
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _consumePending());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _drainQueued());
   }
 
   void _enterImmersive() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
 
+  /// On a cold launch the WebView exists before the window reports its final
+  /// metrics, so the page can lay out against the wrong width. Let the metrics
+  /// settle, then load the destination exactly once.
   Future<void> _settleColdViewport() async {
     _enterImmersive();
     await Future<void>.delayed(const Duration(milliseconds: 335));
     if (!mounted) return;
     setState(() => _viewportReady = true);
-    await _controller.loadRequest(Uri.parse(widget.url));
+    await _open(widget.url);
   }
 
   @override
@@ -137,16 +153,34 @@ class _AetherPortalState extends State<AetherPortal>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _enterImmersive();
-      _consumePending();
+      _drainQueued();
     }
   }
 
-  Future<void> _consumePending() async {
-    final String? value = await widget.vault.consumePushUrl();
-    final Uri? uri = value == null ? null : Uri.tryParse(value);
-    if (mounted && uri != null && uri.hasScheme) {
-      await _controller.loadRequest(uri);
+  /// Opens a destination parked by a tap that arrived while this page was not
+  /// on screen — the invite screen was up, or the isolate was suspended and the
+  /// handler ran before the portal attached its callback.
+  Future<void> _drainQueued() async {
+    final String? queued = await widget.vault.takeQueuedUrl();
+    if (queued != null) await _open(queued);
+  }
+
+  void _onTapDestination(String url) => unawaited(_open(url));
+
+  /// The single place a URL enters the WebView, so every destination — first
+  /// load, push tap or offline retry — is validated the same way and opens
+  /// in-app rather than in Safari.
+  Future<void> _open(String url) async {
+    final String? destination = NimbusLink.normalize(url);
+    final Uri? uri = destination == null ? null : Uri.tryParse(destination);
+    if (!mounted || uri == null) {
+      spireTrace(() => '[SPIRE.PORTAL] cannot open "$url"');
+      return;
     }
+    spireTrace(() => '[SPIRE.PORTAL] load $destination');
+    _lastMainUrl = uri.toString();
+    _redirectAttempts = 0;
+    await _controller.loadRequest(uri);
   }
 
   NavigationDelegate _navigation() {
@@ -154,22 +188,29 @@ class _AetherPortalState extends State<AetherPortal>
       onPageStarted: (String url) {
         _lastMainUrl = url;
       },
-      onPageFinished: (_) {
+      onPageFinished: (String url) {
         _redirectAttempts = 0;
+        _pagesFinished++;
+        spireTrace(() => '[SPIRE.PORTAL] finished $url');
         _installShell();
         Future<void>.delayed(const Duration(milliseconds: 1185), () async {
           if (!mounted) return;
           setState(() {});
           _installShell();
-          if (widget.coldLaunch && !_coldReloadIssued) {
-            _coldReloadIssued = true;
-            await _controller.reload();
-          }
+          await _recoverBlankColdLaunch();
         });
       },
       onWebResourceError: (WebResourceError error) {
-        if (error.errorCode == -999) return;
         final bool mainFrame = error.isForMainFrame ?? true;
+        spireTrace(
+          () =>
+              '[SPIRE.PORTAL] error ${error.errorCode} main=$mainFrame '
+              '${error.description}',
+        );
+        if (error.errorCode == -999) {
+          _recoverCancelledFirstLoad(mainFrame);
+          return;
+        }
         final String lower = error.description.toLowerCase();
         final bool redirectLoop =
             error.errorCode == -1007 ||
@@ -184,23 +225,75 @@ class _AetherPortalState extends State<AetherPortal>
         _showOfflineAfterProbe();
       },
       onNavigationRequest: (NavigationRequest request) {
-        final Uri? uri = Uri.tryParse(request.url);
-        if (uri == null) return NavigationDecision.prevent;
-        if (uri.scheme == 'javascript') return NavigationDecision.prevent;
-        if (<String>{
-          'http',
-          'https',
-          'about',
-          'data',
-          'blob',
-        }.contains(uri.scheme)) {
-          if (request.isMainFrame) _lastMainUrl = request.url;
+        final String target = request.url;
+        final String scheme = _schemeOf(target);
+        if (scheme == 'javascript') return NavigationDecision.prevent;
+
+        // Decided on the scheme alone, never on whether `Uri` can parse the
+        // whole thing. Dart's parser is stricter than WebKit's, so redirect
+        // targets carrying characters it rejects used to be cancelled here and
+        // the destination never opened — an http hop in a chain is a normal
+        // navigation and has to go through untouched.
+        if (_inAppSchemes.contains(scheme)) {
+          if (request.isMainFrame) _lastMainUrl = target;
           return NavigationDecision.navigate;
         }
-        launchUrl(uri, mode: LaunchMode.externalApplication);
+
+        final Uri? external = Uri.tryParse(target);
+        spireTrace(() => '[SPIRE.PORTAL] handing off scheme=$scheme');
+        if (external != null) {
+          launchUrl(external, mode: LaunchMode.externalApplication);
+        }
         return NavigationDecision.prevent;
       },
     );
+  }
+
+  /// A relative target reports an empty scheme; WebKit resolves those itself.
+  static String _schemeOf(String url) {
+    final int colon = url.indexOf(':');
+    if (colon <= 0) return '';
+    final String head = url.substring(0, colon);
+    return RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*$').hasMatch(head)
+        ? head.toLowerCase()
+        : '';
+  }
+
+  /// A cancelled load is normally routine — it is what WebKit reports whenever a
+  /// navigation supersedes another. When it cancels the *first* main-frame load
+  /// though, nothing ever renders and no page-finished callback arrives to
+  /// recover from, so the destination is re-issued once.
+  Future<void> _recoverCancelledFirstLoad(bool mainFrame) async {
+    if (!mainFrame || _pagesFinished > 0 || _blankRetries >= 1) return;
+    final String destination = _lastMainUrl ?? widget.url;
+    _blankRetries++;
+    await Future<void>.delayed(const Duration(milliseconds: 420));
+    if (!mounted || _pagesFinished > 0) return;
+    spireTrace(() => '[SPIRE.PORTAL] first load was cancelled, re-issuing');
+    await _open(destination);
+  }
+
+  /// The cold launch used to end in an unconditional reload, which re-requested
+  /// the tapped URL — fine for a plain page, destructive for a one-time link.
+  /// Reload only when the first load really produced an empty document.
+  Future<void> _recoverBlankColdLaunch() async {
+    if (!widget.coldLaunch || _coldReloadIssued || !mounted) return;
+    _coldReloadIssued = true;
+    final Object? measured;
+    try {
+      measured = await _controller.runJavaScriptReturningResult(
+        'document.body ? document.body.scrollHeight : 0',
+      );
+    } catch (_) {
+      return;
+    }
+    final double height = switch (measured) {
+      num value => value.toDouble(),
+      String value => double.tryParse(value) ?? 1,
+      _ => 1,
+    };
+    if (height > 0 || !mounted) return;
+    await _controller.reload();
   }
 
   Future<void> _showOfflineAfterProbe() async {
@@ -232,8 +325,8 @@ class _AetherPortalState extends State<AetherPortal>
           retryBuilder: (_) => AetherPortal(
             url: current,
             vault: widget.vault,
-            probe: widget.probe,
             notifications: widget.notifications,
+            probe: widget.probe,
             agent: widget.agent,
           ),
         ),
@@ -372,7 +465,11 @@ class _AetherPortalState extends State<AetherPortal>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _networkSubscription?.cancel();
-    widget.notifications.onDestination = null;
+    // Only if it is still ours: the offline retry mounts a fresh portal that
+    // has already claimed the relay by the time this one tears down.
+    if (widget.notifications.onDestination == _tapSink) {
+      widget.notifications.onDestination = null;
+    }
     SystemChrome.setEnabledSystemUIMode(
       SystemUiMode.manual,
       overlays: SystemUiOverlay.values,

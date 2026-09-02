@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -16,6 +17,10 @@ class DawnHerald {
 
   static const int notificationId = 2718;
   static const String channelId = 'olympus_dawn_bell';
+
+  /// Records whether a bell is actually pending, so [silence] can skip the
+  /// plugin entirely when there is nothing to cancel.
+  static const String _armedKey = 'olympus::dawn/armed';
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -51,13 +56,22 @@ class DawnHerald {
     await sync(settings);
   }
 
-  /// Cancels the local dawn bell. Used when the session is routed to the
-  /// aether (gray) path so local reminders never mix with remote push.
+  /// Cancels the local dawn bell when the session is routed to the aether
+  /// (gray) path, where remote push owns the notification tray.
+  ///
+  /// Returns without touching the plugin when no bell was scheduled, which is
+  /// the whole point: local notifications belong to the sanctum, and this must
+  /// not be the call that first spins the plugin up for a WebView session.
   Future<void> silence() async {
     try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_armedKey) != true) return;
       await awaken();
       await _plugin.cancel(id: notificationId);
-    } catch (_) {}
+      await prefs.setBool(_armedKey, false);
+    } catch (error, stack) {
+      _log(() => 'Could not silence the dawn bell: $error\n$stack');
+    }
   }
 
   Future<bool> requestPermission() async {
@@ -83,6 +97,7 @@ class DawnHerald {
   Future<void> sync(AppSettings settings) async {
     if (!_ready) await awaken();
     await _plugin.cancel(id: notificationId);
+    await _setArmed(false);
     if (!settings.dawnReminder) return;
 
     final tz.TZDateTime when = _nextInstance(settings.dawnMinutes);
@@ -104,6 +119,16 @@ class DawnHerald {
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.time,
     );
+    await _setArmed(true);
+  }
+
+  Future<void> _setArmed(bool value) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_armedKey, value);
+    } catch (error, stack) {
+      _log(() => 'Could not record the dawn bell state: $error\n$stack');
+    }
   }
 
   tz.TZDateTime _nextInstance(int minutesOfDay) {

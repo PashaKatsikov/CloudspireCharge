@@ -2,36 +2,35 @@ import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// One-shot reader for the URL SceneDelegate stashes on a cold-start tap.
+import '../veil/nimbus_link.dart';
+
+/// Reads the destination `SceneDelegate.swift` parked in `UserDefaults` when the
+/// app was launched by tapping a notification.
 ///
-/// The platform key value is `flutter.spire_tap_route` (SharedPreferences
-/// prefix + [_iosSlot]). That string is load-bearing for already-installed
-/// builds and must not change.
+/// The slot is written only for a launch that a tap started, which is what keeps
+/// it honest: nothing else can put a URL here, so whatever is found belongs to
+/// the launch now starting.
+///
+/// The key must stay in step with `NimbusTapSlot.routeKey` on the native side,
+/// which carries the `flutter.` prefix SharedPreferences adds on this side.
 abstract final class TapBridge {
-  static const String _iosSlot = 'spire_tap_route';
+  static const String _routeSlot = 'spire_tap_route';
 
-  static Future<String?> consume() {
-    return switch (Platform.operatingSystem) {
-      'ios' => _drainIosSlot(),
-      _ => Future<String?>.value(null),
-    };
-  }
-
-  static Future<String?> _drainIosSlot() async {
+  /// One-shot: the slot is emptied as it is read, so a launch URL can never be
+  /// replayed on a later start.
+  static Future<String?> consume() async {
+    if (!Platform.isIOS) return null;
     try {
       final SharedPreferences box = await SharedPreferences.getInstance();
-      final String? captured = _nonBlank(box.getString(_iosSlot));
-      if (captured == null) return null;
-      await box.remove(_iosSlot);
-      return captured;
-    } on Object {
+      // The native write lands after the first `getInstance()` took its
+      // snapshot, so the cached view has to be refreshed to see it.
+      await box.reload();
+      final String? parked = box.getString(_routeSlot);
+      if (parked == null) return null;
+      await box.remove(_routeSlot);
+      return NimbusLink.normalize(parked);
+    } catch (_) {
       return null;
     }
-  }
-
-  static String? _nonBlank(String? raw) {
-    if (raw == null) return null;
-    final String trimmed = raw.trim();
-    return trimmed.isEmpty ? null : trimmed;
   }
 }

@@ -45,7 +45,6 @@ void main() {
     expect(vault.pushDeniedByOs, isFalse);
     expect(vault.shouldShowPushInvite, isFalse);
     expect(await vault.savedUrl(), 'https://example.test/offer');
-    expect(await vault.consumePushUrl(), 'https://example.test/push');
 
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     expect(prefs.containsKey('spire.gate.route'), isFalse);
@@ -62,11 +61,16 @@ void main() {
 
     const FlutterSecureStorage secure = FlutterSecureStorage();
     expect(await secure.read(key: 'spire.gate.secure.destination'), isNull);
-    expect(await secure.read(key: 'spire.gate.secure.pending'), isNull);
     expect(
       await secure.read(key: 'olympus::nimbus/cache_url'),
       'https://example.test/offer',
     );
+
+    // A tapped URL parked by 1.0.3 must not survive into this launch, or it
+    // would open instead of the URL the config returns.
+    expect(prefs.getBool('olympus::nimbus/stash_retired'), isTrue);
+    expect(await secure.read(key: 'spire.gate.secure.pending'), isNull);
+    expect(await secure.read(key: 'olympus::nimbus/stash_url'), isNull);
 
     await vault.initialize();
     expect(vault.route, NimbusLane.aether);
@@ -101,7 +105,6 @@ void main() {
     expect(vault.pushAllowed, isFalse);
     expect(vault.pushDeniedByOs, isFalse);
     expect(await vault.savedUrl(), isNull);
-    expect(await vault.consumePushUrl(), isNull);
 
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('olympus::nimbus/ledger_lifted'), isTrue);

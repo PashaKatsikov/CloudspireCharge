@@ -24,12 +24,21 @@ class BoltRelay {
   Future<bool>? _permissionFuture;
   String? _token;
   bool _armed = false;
+  bool _launchTapConsumed = false;
 
-  void Function(String url)? onDestination;
   void Function(String token)? onTokenChanged;
+
+  /// Set by the portal while it is on screen. A tap that arrives with this in
+  /// place navigates immediately; without it the destination goes to the vault
+  /// for whichever surface opens next.
+  void Function(String url)? onDestination;
 
   String? get token => _token;
   bool get isArmed => _armed;
+
+  /// Told by the router that this launch already opened on the tap held in the
+  /// native slot, so Firebase's replay of that same notification is ignored.
+  void noteLaunchTapConsumed() => _launchTapConsumed = true;
 
   Future<void> arm() => _armFuture ??= _arm();
 
@@ -59,12 +68,22 @@ class BoltRelay {
     if (!_armed) return;
     final FirebaseMessaging messaging = FirebaseMessaging.instance;
     _messaging = messaging;
-    final RemoteMessage? initial = await messaging.getInitialMessage().timeout(
-      const Duration(milliseconds: 4700),
-      onTimeout: () => null,
-    );
-    final String? initialUrl = initial == null ? null : _extract(initial.data);
-    if (initialUrl != null) await _vault.stashPushUrl(initialUrl);
+
+    // Subscribed before the first await so a tap that lands while the initial
+    // message is still being fetched is not dropped on the floor.
+    FirebaseMessaging.onMessageOpenedApp.listen(_handleTap);
+
+    // Firebase replays the notification that opened the app here as well. When
+    // the native slot already handed it over, asking again would only queue the
+    // very same navigation a second time.
+    if (!_launchTapConsumed) {
+      final RemoteMessage? initial = await messaging.getInitialMessage().timeout(
+        const Duration(milliseconds: 4700),
+        onTimeout: () => null,
+      );
+      final String? launch = initial == null ? null : _extract(initial.data);
+      if (launch != null) await _vault.queueUrl(launch);
+    }
 
     FirebaseMessaging.onBackgroundMessage(spireBackgroundPulse);
     await messaging.setForegroundNotificationPresentationOptions(
@@ -76,18 +95,23 @@ class BoltRelay {
       _token = value;
       onTokenChanged?.call(value);
     });
-    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      final String? url = _extract(message.data);
-      if (url == null) return;
-      final void Function(String url)? callback = onDestination;
-      if (callback == null) {
-        _vault.stashPushUrl(url);
-      } else {
-        callback(url);
-      }
-    });
     await _waitForApns();
     _token = await messaging.getToken();
+  }
+
+  /// A tap either goes straight into a portal that is already on screen, or
+  /// waits in the vault for the surface that opens next.
+  void _handleTap(RemoteMessage message) {
+    final String? url = _extract(message.data);
+    if (url == null) return;
+    final void Function(String url)? live = onDestination;
+    if (live == null) {
+      spireTrace(() => '[SPIRE.BOLT] tap queued $url');
+      unawaited(_vault.queueUrl(url));
+      return;
+    }
+    spireTrace(() => '[SPIRE.BOLT] tap live $url');
+    live(url);
   }
 
   String? _extract(Map<String, dynamic> payload) {

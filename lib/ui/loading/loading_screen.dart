@@ -163,8 +163,8 @@ class _LoadingScreenState extends State<LoadingScreen>
         url: destination.url,
         coldLaunch: destination.coldLaunch,
         vault: router.vault,
-        probe: router.probe,
         notifications: router.notifications,
+        probe: router.probe,
         agent: router.agent,
       );
 
